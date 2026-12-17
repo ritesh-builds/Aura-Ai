@@ -1,0 +1,15 @@
+server:
+  address: 127.0.0.1
+
+spring:
+  application:
+    name: jarvis
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      init:
+        pull-model-strategy: never
+      chat:
+        model: ${AURA_CHAT_MODEL:qwen3.5:9b}
+      embedding:
+        model: ${AURA_EMBEDDING_MODEL:bge-m3}
