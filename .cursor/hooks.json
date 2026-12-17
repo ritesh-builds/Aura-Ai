@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "matcher": "^(Bash|Shell|PowerShell|exec_command|write_stdin|apply_patch|Read|ReadFile|Write|WriteFile|Edit|MultiEdit|Delete|DeleteFile|Move|NotebookEdit)$",
+        "command": "python -I -B .agents/guard.py --hook cursor",
+        "failClosed": true,
+        "timeout": 10
+      }
+    ]
+  }
+}

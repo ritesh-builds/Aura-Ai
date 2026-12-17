@@ -1,0 +1,22 @@
+{
+  "hooks": {
+    "pre_run_command": [
+      {
+        "command": "python -I -B .agents/guard.py --hook windsurf",
+        "show_output": true
+      }
+    ],
+    "pre_read_code": [
+      {
+        "command": "python -I -B .agents/guard.py --hook windsurf",
+        "show_output": true
+      }
+    ],
+    "pre_write_code": [
+      {
+        "command": "python -I -B .agents/guard.py --hook windsurf",
+        "show_output": true
+      }
+    ]
+  }
+}

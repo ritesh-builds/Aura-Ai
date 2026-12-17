@@ -1,0 +1,41 @@
+{
+  "version": 3,
+  "approval_seconds": 300,
+  "protected_names": [
+    ".agents",
+    ".cursor",
+    ".claude",
+    ".codex",
+    ".windsurf",
+    ".windsurfrules",
+    ".cursorrules",
+    ".github",
+    ".gitignore",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "sensitive_names": [
+    ".git",
+    ".aws",
+    ".ssh",
+    ".gnupg",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    "secrets",
+    "APPROVED",
+    "ALLOW_NET",
+    "ALLOW_INSTALL",
+    "audit.log"
+  ],
+  "sensitive_extensions": [
+    ".pem",
+    ".key",
+    ".p12",
+    ".pkcs12",
+    ".pfx",
+    ".jks",
+    ".keystore",
+    ".kdbx"
+  ]
+}
