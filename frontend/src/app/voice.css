@@ -1,0 +1,107 @@
+.app.orbPage { padding-bottom: 0; display: flex; flex-direction: column }
+.orbPage.ink { background: #fafaf9 }
+.orbPage.dune { background: radial-gradient(ellipse at 50% 38%, #ffe1be, #fff9f2 60%) }
+.orbPage header { border-bottom-color: color-mix(in srgb, var(--line) 55%, transparent) }
+.nav { width: min(94%, 1440px); min-height: 76px }
+.views { display: flex; gap: 3px; padding: 4px; background: var(--soft); border-radius: 28px }
+.views button { padding: 10px 20px; border-radius: 24px; font-size: 13px; font-weight: 540; color: var(--muted) }
+.views button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 4px #0002; color: var(--fg) }
+.views button:hover { color: var(--fg) }
+.appearance { padding: 26px; border-radius: 18px }
+.appearance .close { position: absolute; right: 19px; top: 19px; width: 32px; height: 32px }
+.appearance h2 { margin-bottom: 24px; font-size: 20px }
+.appearance .themes { max-width: none }
+.appearance .themes button { flex: 1; padding-inline: 4px }
+.appearance h3 { margin: 22px 0 10px; font-size: 13px; color: var(--muted); font-weight: 530 }
+.orbOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.orbOptions button {
+  padding: 15px 4px; border: 1px solid var(--line); background: #090909; color: #eee;
+  flex-direction: column; font-size: 13px; border-radius: 14px; position: relative;
+}
+.orbOptions button[aria-pressed=true], .orbOptions button:hover { border-color: #aaa; box-shadow: inset 0 0 0 1px #eee }
+.orbOptions svg { position: absolute; right: 10px; top: 10px; color: white }
+.orbOptions span { width: 48px; height: 48px; border-radius: 100% }
+.orbOptions [data-variant=particle] span {
+  background: radial-gradient(circle,transparent 33%,#ffffff29 60%,#ffffffbb 68%,transparent 72%),
+              radial-gradient(#aaa .8px, transparent 1px) 0 0 / 4px 4px;
+  border: 1px dotted #eee;
+}
+
+.app.orbPage[data-orb=particle] {
+  --bg: #000; --panel: #161616; --fg: #fafafa; --muted: #aaa; --soft: #161616; --line: #303030;
+  --accent: #fff; --onAccent: #090909;
+  color-scheme: dark; background: var(--bg);
+}
+.orbPage[data-orb=particle].dune { --accent: #ffb283 }
+.orbPage[data-orb=particle].pulse { --accent: #c9b9ff }
+.orbPage[data-orb=particle] .views button[aria-pressed=true] { background: #303030 }
+.orbPage[data-orb=particle] .modelLink .mark { filter: grayscale(1) brightness(1.8) }
+[data-orb=particle].orbPage .themes button[aria-pressed=true] { background: #343434 }
+[data-orb=particle].orbPage .orbLabel { color: var(--accent) }
+[data-orb=particle] .orbStage::after { display: none }
+.orbLabel meter {
+  width: 82px; height: 12px; appearance: none; border: none; background: #333;
+  mask-image: repeating-linear-gradient(to right, black 0 2px, transparent 2px 5px);
+}
+.orbLabel meter::-webkit-meter-bar { background: #333; border: 0; border-radius: 0; height: 12px }
+.orbLabel meter::-webkit-meter-optimum-value { background: #fff; transition: none }
+.orbLabel meter::-moz-meter-bar { background: #fff }
+
+.voice {
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; padding: 32px 0 88px; text-align: center;
+}
+.modelLink {
+  background: var(--panel); font-size: 13px; font-weight: 540; padding: 9px 14px; gap: 9px;
+  max-width: 82%; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 2px 5px #00000004;
+}
+.modelLink:hover, .demoAction:hover { border-color: var(--fg) }
+.modelLink .mark { width: 18px; height: 18px }
+.modelLink span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.orbStage { width: min(94vw, clamp(422px, 61vh, 680px)); position: relative; margin: 0 auto }
+.orbStage canvas { display: block; width: 100%; aspect-ratio: 560 / 400 }
+.orbStage::after {
+  content: ""; position: absolute; bottom: 4%; left: 29%; width: 42%; height: 4%;
+  background: radial-gradient(ellipse closest-side, currentColor, transparent); filter: blur(5px); opacity: .19;
+}
+.orbLabel { display: flex; align-items: center; justify-content: center; gap: 9px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .17em; font-size: 10px; font-weight: 640 }
+.voiceText { margin: 12px auto 0; width: min(92%, 620px) }
+.app .voice h1 { font-size: clamp(36px, 4.1vw, 60px); margin: 12px 0 10px; max-width: 100%; letter-spacing: -.05em }
+.voiceText p { font-size: 15px; line-height: 1.55; margin: 0; color: var(--muted) }
+.voiceControls { display: flex; gap: 12px; justify-content: center; margin-top: 28px }
+.voiceControls button { font-size: 14px; font-weight: 540; height: 50px; padding: 0 24px; border-radius: 28px; gap: 10px }
+.voiceControls button:hover { transform: translateY(-2px); box-shadow: 0 4px 12px #0001 }
+.micAction { background: var(--accent); color: var(--onAccent) }
+.demoAction { background: var(--panel); border: 1px solid var(--line) }
+.voice footer {
+  position: absolute; bottom: 24px; width: min(94%, 1440px); display: flex;
+  justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted);
+}
+.voice footer span { display: flex; gap: 7px; align-items: center }
+.voice footer button { padding: 7px 0 }
+.voice footer button:hover { color: var(--fg) }
+@media(max-width:800px) {
+  .nav { width: 90%; min-height: 0; row-gap: 12px; padding: 13px 0 }
+  .views { grid-row: 2; grid-column: 1/-1; justify-self: center; width: min(100%, 365px) }
+  .views button { flex: 1 }
+  .connection { gap: 9px }
+  .voice { padding: 22px 0 78px }
+  .voice footer { bottom: 15px; width: 90%; font-size: 11px }
+  .voiceText p { font-size: 14px }
+}
+@media(max-width:480px) {
+  .nav .icon { height: 33px; width: 33px }
+  .voiceControls button { font-size: 13px; padding: 0 16px; gap: 7px; height: 46px }
+  .voiceControls { gap: 8px; margin-top: 22px }
+  .voice footer { justify-content: center; flex-wrap: wrap; gap: 0 15px; font-size: 10px }
+  .voiceText p { margin: auto; max-width: 300px }
+  .voiceText { margin-top: 9px }
+  .appearance { padding: 20px 14px }
+}
+@media(max-height:750px) and (min-width:801px) {
+  .voice { padding: 19px 0 55px }
+  .voiceControls { margin-top: 17px }
+  .orbStage { width: min(60vh, 470px) }
+  .voice footer { bottom: 14px }
+}

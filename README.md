@@ -2,9 +2,13 @@
 
 A local-first personal AI platform. **Jarvis** is the Maven application that runs the Spring Boot backend. AURA is the product name.
 
-## Phase 1
+## Phase 2B.1 · Voice visualizations
 
-The backend starts a Spring MVC server on `127.0.0.1:8080` and configures Spring AI for local Ollama. No chat routes exist yet. Opening `/` returns HTTP 404. The frontend directory contains an initial package manifest only.
+Open **Voice** for a real-time audio visualization. **Try demo** uses synthetic levels without requesting a microphone. **Start listening** asks for microphone access and analyzes audio in the browser. Stop with the button or Escape. Switching to Models or hiding the tab also releases the microphone.
+
+The [Particle Orb](http://127.0.0.1:3000/?theme=ink&orb=particle) renders a white dotted sphere on black using native WebGL 2. Canvas 2D draws the same style when WebGL is unavailable. Old Neural Orb links and saved selections also resolve to Particle Orb. Use the palette button to change the theme.
+
+The browser remembers the selected model and theme. While listening, the mic input meter shows the same volume envelope that drives particle movement. Visualization runs independently of Ollama and does not record, upload or transcribe audio. Chat generation and voice commands are future steps.
 
 ## Run locally
 
@@ -24,7 +28,17 @@ Look for the Tomcat port and `Started JarvisApplication` in the startup log. For
 java -jar target/jarvis-0.1.0.jar --spring.main.web-application-type=none
 ```
 
-This check starts the Spring context without serving HTTP or generating a response. Phase 1 has no automated test suite.
+This check starts the Spring context without serving HTTP or generating a response. Keep the normal server running for the UI.
+
+With Node.js 22 LTS or a compatible newer version, open a second terminal at the root.
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Open [AURA](http://127.0.0.1:3000/) or compare [Ink](http://127.0.0.1:3000/?theme=ink), [Dune](http://127.0.0.1:3000/?theme=dune) and [Pulse](http://127.0.0.1:3000/?theme=pulse). Start local Ollama to populate the [model library](http://127.0.0.1:3000/?view=models). Click a model card to select it. Use **Model details** to see aliases and the advertised maximum context size.
 
 ## Configuration
 
@@ -36,6 +50,7 @@ Defaults live in [application.yml](backend/src/main/resources/application.yml).
 | `AURA_EMBEDDING_MODEL` | `bge-m3` | Ollama model for embeddings |
 | `SPRING_AI_OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama API |
 | `SERVER_PORT` | `8080` | Backend HTTP port |
+| `AURA_BACKEND_URL` | `http://127.0.0.1:8080` | Spring endpoint used by the Next.js server |
 
 Keep the endpoint local for private prompts. No MySQL, Pinecone or cloud API credentials are needed in this phase.
 

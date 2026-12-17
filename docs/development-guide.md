@@ -5,10 +5,10 @@
 - `backend/pom.xml` defines the Java release, Spring versions and starters.
 - `backend/src/main/java/in/ritesh/jarvis/JarvisApplication.java` starts Spring.
 - `backend/src/main/resources/application.yml` contains local defaults.
-- `frontend/package.json` is the initial frontend manifest. There is no runnable Next.js app yet.
+- `frontend/src/app/page.tsx` switches between Voice and Models. The same-origin route in `api/v1/models/route.ts` forwards discovery requests to Spring.
 - `docs/` contains the design and verification plan.
 
-## Phase 1 verification
+## Backend verification
 
 Run the following from `backend/` with an approved Maven setup.
 
@@ -20,7 +20,7 @@ java -jar target/jarvis-0.1.0.jar --spring.main.web-application-type=none
 ```
 
 1. Check the JDK Maven reports. It must support Java release 21.
-2. Verify compilation succeeds. With no test sources, a green test phase only confirms the build reached that phase.
+2. Verify the three integration tests in `ModelCatalogTest`. They exercise the real controller with a loopback Ollama stub for aliases, capability filtering, partial results, empty catalogs and provider errors.
 3. Check for `target/jarvis-0.1.0.jar`. The file ending in `.original` is the intermediate artifact.
 4. Confirm that the process reports `Started JarvisApplication` and exits successfully. This checks configuration loading and bean creation. It does not exercise HTTP or model inference.
 
@@ -36,4 +36,16 @@ For the normal server command, see [Run locally](../README.md#run-locally). Befo
 | Model unavailable at inference time | Compare the local tags with `AURA_CHAT_MODEL` and `AURA_EMBEDDING_MODEL` |
 | Port 8080 already in use | Set `SERVER_PORT` to a free local port before startup |
 
-When adding the first endpoint, include tests for a successful response, invalid input, cancelled requests and an unavailable provider. Keep live model checks separate from deterministic tests.
+## UI verification
+
+1. Open Voice in a new browser profile. Verify Ink and Particle Orb are selected and the microphone is off.
+2. Choose Try demo. Check for visible pulses without a permission request. Press Escape to stop.
+3. With synthetic input, check that the canvas responds to amplitude changes and Stop releases all audio tracks. Repeat with Reduce motion enabled.
+4. Reject access and verify the demo still works. Cancel a pending request, then resolve it and check that the late stream is stopped.
+5. Start input again. Switch to Models or hide the tab. Returning to Voice should show the idle state with no active microphone.
+6. Check both `?orb=neural` and a stored `aura.orb` value of `neural`. The white dotted sphere should appear in both cases. Reloading must leave the mic off.
+7. Simulate WebGL context loss. Check that the Canvas 2D particle fallback stays monochrome and reacts to demo audio.
+
+Run `npm run build` from `frontend/`. With both services running, compare `GET /api/v1/models` on ports 8080 and 3000. Follow a model tag from the JSON into the card. Select another model, refresh and verify the selection persists. Search by alias and check the capability filters. Change themes and verify the same model stays selected.
+
+To exercise the retry UI without changing Ollama, run a separate frontend instance with `AURA_BACKEND_URL` set to an unused loopback port. The library should show a backend error and a retry button.

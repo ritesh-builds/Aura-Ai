@@ -1,0 +1,62 @@
+package in.ritesh.jarvis.service;
+
+import in.ritesh.jarvis.dto.response.ModelCatalog;
+import in.ritesh.jarvis.dto.response.ModelCatalog.Model;
+import in.ritesh.jarvis.provider.OllamaCatalogClient;
+import in.ritesh.jarvis.provider.OllamaCatalogClient.Tag;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
+
+@Service
+public class ModelService {
+    private final OllamaCatalogClient ollama;
+    private final String preferred;
+
+    public ModelService(OllamaCatalogClient ollama, @Value("${spring.ai.ollama.chat.model}") String preferred) {
+        this.ollama = ollama;
+        this.preferred = preferred;
+    }
+
+    public ModelCatalog listChatModels() {
+        var groups = ollama.list().stream().filter(Tag::local)
+                .collect(Collectors.groupingBy(tag -> tag.digest() == null || tag.digest().isBlank()
+                        ? tag.name() : tag.digest(), LinkedHashMap::new, Collectors.toList()));
+        var models = new ArrayList<Model>();
+        int unavailable = 0;
+        RestClientException lastFailure = null;
+
+        for (List<Tag> tags : groups.values()) {
+            // Prefer the configured tag, then an explicit version over :latest.
+            tags.sort(Comparator.comparing((Tag tag) -> !preferred.equals(tag.name()))
+                    .thenComparing(tag -> tag.name().endsWith(":latest")).thenComparing(Tag::name));
+            var tag = tags.getFirst();
+            try {
+                var info = ollama.show(tag.name());
+                if (info.remoteModel() != null || info.remoteHost() != null
+                        || !info.capabilities().contains("completion")) continue;
+
+                var aliases = tags.stream().skip(1).map(Tag::name).toList();
+                var details = tag.details();
+                models.add(new Model(tag.name(), aliases, tag.size(),
+                        details == null ? null : details.parameters(),
+                        details == null ? null : details.quantization(),
+                        info.contextLength(), info.capabilities()));
+            } catch (RestClientException failure) {
+                // A single broken manifest should not hide other usable models.
+                unavailable++;
+                lastFailure = failure;
+            }
+        }
+        if (models.isEmpty() && lastFailure != null) throw lastFailure;
+
+        models.sort(Comparator.comparing((Model model) -> !preferred.equals(model.name()))
+                .thenComparing(Model::name));
+        return new ModelCatalog(models, models.isEmpty() ? null : models.getFirst().name(), unavailable);
+    }
+}
