@@ -1,4 +1,4 @@
-const backend = process.env.AURA_BACKEND_URL ?? "http://127.0.0.1:8080";
+import { backend } from "../backend";
 
 export async function GET() {
   try {

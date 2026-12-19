@@ -17,12 +17,18 @@ The response contains `models`, `defaultModel` and `unavailableCount`. Embedding
 
 ## First chat flow
 
+The optional mysql profile enables HistoryController, HistoryService and Spring Data JPA repositories. GET /api/v1/chat/history lists conversation summaries by most recent update. GET /api/v1/chat/history/{id} returns ordered turns and a revision. After a complete SSE reply the browser sends PUT to the same UUID with a turn (question, answer, model), revision (-1 for creation) and a replace flag for retry. This separate write means closing the tab before the save completes can lose that turn.
+
+One transaction stores the conversation and its two message rows or updates the last assistant answer on retry. Hibernate optimistic locking protects concurrent edits. A stale revision returns 409. Reopening loads the full thread while the model receives only the latest six successful pairs. The historytest profile uses an isolated H2 database in MySQL compatibility mode during tests.
+
+POST `/api/v1/chat/stream` accepts a UUID `id`, local `model`, `message` and `history` of up to six completed question and answer pairs. Each text field allows 16,000 characters. SSE data contains `type` (token, complete or error) and `text`. POST `/api/v1/chat/{id}/stop` signals cancellation. The browser excludes failed and stopped turns from context.
+
 ```text
 Next.js chat UI
-    | POST /api/v1/chat/stream with a streamed response (planned)
+    | POST /api/v1/chat/stream with a streamed response via Next.js
     v
-Jarvis on 127.0.0.1:8080
-    | chat controller -> chat service -> Spring AI ChatModel
+Jarvis on 127.0.0.1:8082
+    | ChatController -> ChatService -> AiProvider -> OllamaProvider -> Spring AI ChatClient
     v
 Ollama on localhost:11434
     | qwen3.5:9b
@@ -30,7 +36,7 @@ Ollama on localhost:11434
 Streamed answer back to the browser
 ```
 
-The browser calls Jarvis. It does not need Ollama credentials or provider-specific request fields. The chat service will depend on Spring AI interfaces. Switching an Ollama model changes configuration. Switching providers may also require a different starter, provider configuration and compatibility tests.
+The browser calls the Next.js proxy. ChatController maps service events to SSE. DefaultChatService validates history, manages cancellation and applies timeouts. GlobalExceptionHandler maps invalid requests to 400 and duplicate IDs to 409. Failures during generation use SSE error events. OllamaProvider checks the local catalog and builds prompts. ChatBootstrap configures the shared Spring AI client and system prompt without loading a model at startup. To switch providers, supply one AiProvider bean and its client configuration.
 
 ## Module boundaries
 

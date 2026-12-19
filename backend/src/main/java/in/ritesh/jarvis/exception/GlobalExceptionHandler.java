@@ -1,5 +1,6 @@
 package in.ritesh.jarvis.exception;
 
+import in.ritesh.jarvis.controller.ChatController;
 import in.ritesh.jarvis.controller.ModelController;
 import java.net.SocketTimeoutException;
 import org.springframework.http.ResponseEntity;
@@ -8,9 +9,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 
-@RestControllerAdvice(assignableTypes = ModelController.class)
+@RestControllerAdvice(assignableTypes = {ModelController.class, ChatController.class})
 public class GlobalExceptionHandler {
     public record ApiError(String errorCode, String message) {}
+
+    @ExceptionHandler(ChatException.class)
+    ResponseEntity<ApiError> chatFailure(ChatException failure) {
+        return switch (failure.reason()) {
+            case INVALID_REQUEST -> ResponseEntity.badRequest()
+                    .body(new ApiError("INVALID_REQUEST", "Check the message and conversation history."));
+            case DUPLICATE_ID -> ResponseEntity.status(409)
+                    .body(new ApiError("DUPLICATE_ID", "This request is already running."));
+        };
+    }
 
     @ExceptionHandler(ResourceAccessException.class)
     ResponseEntity<ApiError> unavailable(ResourceAccessException failure) {

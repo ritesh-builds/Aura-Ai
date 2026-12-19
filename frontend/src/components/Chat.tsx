@@ -1,0 +1,148 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, Square, Plus, ChevronDown } from "lucide-react";
+
+type Turn = { question:string; answer:string; model:string; error?:string; saved?:boolean };
+type ChatSummary = {id:string;title:string;revision:number};
+const historyUrl = "/api/v1/chat/history";
+type Job = { id:string; controller:AbortController };
+
+function cancel(job:Job) {
+  job.controller.abort();
+  void fetch("/api/v1/chat/"+job.id+"/stop", {method:"POST",keepalive:true}).catch(()=>{});
+}
+
+async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=>void) {
+  const history = previous.filter(t=>!t.error && t.answer).slice(-6)
+    .map(({question,answer})=>({question,answer:answer.slice(0,16000)}));
+  const response = await fetch("/api/v1/chat/stream", {
+    method:"POST", headers:{"Content-Type":"application/json"},signal:job.controller.signal,
+    body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history})
+  });
+  if (!response.ok || !response.body) throw Error("Cannot reach chat. Check the backend and Ollama.");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    while(true) {
+      const {done,value} = await reader.read();
+      if(done) throw Error("Connection interrupted.");
+      buffer += value;
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop()!;
+      for(const event of events) {
+        const line = event.split(/\r?\n/).find(l=>l.startsWith("data:"));
+        if(!line) continue;
+        const chunk = JSON.parse(line.slice(5));
+        if(chunk.type==="complete") return;
+        if(chunk.type==="error") throw Error(chunk.text);
+        if(chunk.type==="token") append(chunk.text);
+      }
+    }
+  } finally { await reader.cancel().catch(()=>{}); }
+}
+
+export function Chat({model,openModels,visible}:{model?:string;openModels:()=>void;visible:boolean}) {
+  const [turns,setTurns] = useState<Turn[]>([]);
+  const [draft,setDraft] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [catalog,setCatalog] = useState<ChatSummary[]>([]);
+  const [current,setCurrent] = useState<ChatSummary>();
+  const [storage,setStorage] = useState("Checking history…");
+  const [saving,setSaving] = useState(false);
+  useEffect(()=>{
+    const controller = new AbortController();
+    fetch(historyUrl,{cache:"no-store",signal:controller.signal}).then(async response=>{
+      if(response.status===404) return setStorage("Tab only");
+      if(!response.ok) throw Error();
+      setCatalog(await response.json());
+      setStorage("Saved chats");
+    }).catch(()=>{if(!controller.signal.aborted) setStorage("History offline · Tab only");});
+    return ()=>controller.abort();
+  },[]);
+
+  async function reopen(id:string) {
+    const chat = catalog.find(c=>c.id===id);
+    if(!chat || busy) return;
+    setBusy(true);
+    try {
+      const response = await fetch(historyUrl+"/"+id,{cache:"no-store"});
+      if(!response.ok) throw Error();
+      const data = await response.json();
+      setCurrent({...chat,revision:data.revision});
+      setTurns(data.turns.map((t:Turn)=>({...t,saved:true})));
+      setDraft("");
+      setStorage("Saved chats");
+    } catch { setStorage("Open failed · Tab only"); }
+    finally { setBusy(false); }
+  }
+  const active = useRef<Job|null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(()=>()=>{if(active.current) cancel(active.current);},[]);
+  useEffect(()=>{if(visible) end.current?.scrollIntoView({block:"nearest"});},[turns,visible]);
+
+  async function send(question = draft.trim(), previous = turns) {
+    if(!model || !question || active.current || busy || storage==="Checking history…") return;
+    const job = {id:crypto.randomUUID(),controller:new AbortController()};
+    active.current = job;
+    const replace = previous !== turns && !!turns.at(-1)?.saved;
+    const turn:Turn = {question,answer:"",model,saved:replace};
+    const update = () => setTurns([...previous,{...turn}]);
+    setBusy(true);
+    if(previous===turns) setDraft("");
+    update();
+    try {
+      await stream(job,turn,previous,text=>{turn.answer+=text;update();});
+      if(storage==="Saved chats") {
+        setSaving(true);
+        try {
+          const result = await fetch(historyUrl+"/"+(current?.id ?? job.id),{
+            method:"PUT",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({turn:{question,answer:turn.answer,model},revision:current?.revision ?? -1,replace})
+          });
+          if(!result.ok) throw Error();
+          const chat:ChatSummary = await result.json();
+          setCurrent(chat);
+          setCatalog(old=>[chat,...old.filter(c=>c.id!==chat.id)]);
+          turn.saved=true;
+          update();
+        } catch { setStorage("Save failed · Tab only"); }
+        finally { setSaving(false); }
+      }
+    } catch(error) {
+      turn.error = job.controller.signal.aborted ? "Stopped" : (error as Error).message;
+      update();
+    } finally { active.current=null;setBusy(false); }
+  }
+
+  return <main className="chat" hidden={!visible}>
+    <div className="chatTop">
+      <button className="modelLink" onClick={openModels}>{model || "Choose model"} <ChevronDown size={15}/></button>
+      <button disabled={busy} onClick={()=>{setTurns([]);setDraft("");setCurrent(undefined);
+        if(catalog.length || storage.startsWith("Save failed")) setStorage("Saved chats");
+      }}><Plus size={16}/> New chat</button>
+    </div>
+    <div className="thread">
+      <select aria-label="Chat history" disabled={busy || !catalog.length} value="" onChange={e=>void reopen(e.target.value)}>
+        <option value="" disabled>{storage}{storage==="Saved chats" && current ? " · "+current.title : ""}</option>
+        {catalog.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}
+      </select>
+      {!turns.length && <section><h1>Ask AURA</h1><p>Local chat · {storage}</p></section>}
+      {turns.map((t,i)=><article key={i}>
+        <p className="question">{t.question}</p>
+        <small>AURA · {t.model}</small>
+        <p>{t.answer || (!t.error && "Thinking…")}</p>
+        {t.error && <div role="status">{t.error}</div>}
+        {i===turns.length-1 && !busy && <button onClick={()=>send(t.question,turns.slice(0,-1))}>Retry</button>}
+      </article>)}
+      <div ref={end}/>
+    </div>
+    <form onSubmit={e=>{e.preventDefault();void send();}}>
+      <textarea aria-label="Message" placeholder="Message AURA…" rows={2} maxLength={16000}
+        value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{
+          if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){ e.preventDefault(); void send(); }
+        }}/>
+      {busy ? <button key="stop" type="button" disabled={saving || !active.current} aria-label="Stop" onClick={()=>active.current && cancel(active.current)}><Square size={16} fill="currentColor"/></button>
+        : <button key="send" aria-label="Send" disabled={!model||!draft.trim()}><ArrowUp/></button>}
+    </form>
+  </main>;
+}

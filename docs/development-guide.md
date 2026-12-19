@@ -4,7 +4,8 @@
 
 - `backend/pom.xml` defines the Java release, Spring versions and starters.
 - `backend/src/main/java/in/ritesh/jarvis/JarvisApplication.java` starts Spring.
-- `backend/src/main/resources/application.yml` contains local defaults.
+- `backend/src/main/resources/application.properties` contains local defaults. The old YAML file is deprecated and contains no settings.
+- `application-mysql.properties` adds the local `aura_db` connection. Start from `backend/` with the mysql profile to use the optional `.env` file or supply credentials as environment variables. See the [setup guide](../README.md). The historytest profile uses H2.
 - `frontend/src/app/page.tsx` switches between Voice and Models. The same-origin route in `api/v1/models/route.ts` forwards discovery requests to Spring.
 - `docs/` contains the design and verification plan.
 
@@ -16,12 +17,12 @@ Run the following from `backend/` with an approved Maven setup.
 mvn --version
 mvn test
 mvn package
-java -jar target/jarvis-0.1.0.jar --spring.main.web-application-type=none
+java -jar target/jarvis-0.2.0.jar --spring.main.web-application-type=none
 ```
 
 1. Check the JDK Maven reports. It must support Java release 21.
 2. Verify the three integration tests in `ModelCatalogTest`. They exercise the real controller with a loopback Ollama stub for aliases, capability filtering, partial results, empty catalogs and provider errors.
-3. Check for `target/jarvis-0.1.0.jar`. The file ending in `.original` is the intermediate artifact.
+3. Check for `target/jarvis-0.2.0.jar`. The file ending in `.original` is the intermediate artifact.
 4. Confirm that the process reports `Started JarvisApplication` and exits successfully. This checks configuration loading and bean creation. It does not exercise HTTP or model inference.
 
 For the normal server command, see [Run locally](../README.md#run-locally). Before the first inference test, check that `ollama list` includes the configured model tags.
@@ -34,7 +35,7 @@ For the normal server command, see [Run locally](../README.md#run-locally). Befo
 | Maven cannot create its repository | Check write access to the approved Maven cache |
 | HTTP 404 at the root path | Expected until an application route is added |
 | Model unavailable at inference time | Compare the local tags with `AURA_CHAT_MODEL` and `AURA_EMBEDDING_MODEL` |
-| Port 8080 already in use | Set `SERVER_PORT` to a free local port before startup |
+| Port 8082 already in use | Set `SERVER_PORT` to a free local port and point `AURA_BACKEND_URL` at the same loopback address and port before starting Next.js |
 
 ## UI verification
 
@@ -46,6 +47,6 @@ For the normal server command, see [Run locally](../README.md#run-locally). Befo
 6. Check both `?orb=neural` and a stored `aura.orb` value of `neural`. The white dotted sphere should appear in both cases. Reloading must leave the mic off.
 7. Simulate WebGL context loss. Check that the Canvas 2D particle fallback stays monochrome and reacts to demo audio.
 
-Run `npm run build` from `frontend/`. With both services running, compare `GET /api/v1/models` on ports 8080 and 3000. Follow a model tag from the JSON into the card. Select another model, refresh and verify the selection persists. Search by alias and check the capability filters. Change themes and verify the same model stays selected.
+Run `npm run build` from `frontend/`. With both services running, compare `GET /api/v1/models` on ports 8082 and 3000. Follow a model tag from the JSON into the card. Select another model, refresh and verify the selection persists. Search by alias and check the capability filters. Change themes and verify the same model stays selected.
 
 To exercise the retry UI without changing Ollama, run a separate frontend instance with `AURA_BACKEND_URL` set to an unused loopback port. The library should show a backend error and a retry button.

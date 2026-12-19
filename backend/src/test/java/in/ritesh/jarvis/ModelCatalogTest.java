@@ -65,6 +65,16 @@ class ModelCatalogTest {
     }
 
     @Test
+    void rejectsUnlistedModelBeforeInference() {
+        tags = "{\"models\":[]}";
+        var result = RestClient.create().post().uri("http://127.0.0.1:" + port + "/api/v1/chat/stream")
+                .body(Map.of("id", java.util.UUID.randomUUID(), "message", "hello",
+                        "model", "remote:cloud", "history", java.util.List.of()))
+                .retrieve().body(String.class);
+        assertThat(result).contains("event:error", "installed local chat model").doesNotContain("event:token");
+    }
+
+    @Test
     void exposesOnlyLocalChatModelsAndGroupsAliasesBeforeInspection() {
         inspections.set(0);
         tags = """

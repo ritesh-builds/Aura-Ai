@@ -5,6 +5,8 @@ import { ArrowUpRight, AudioLines, Box, Brain, Check, CircleAlert, CircleHelp, C
   Eye, HardDrive, Layers3, LoaderCircle, Mountain, RefreshCw, Search, SlidersHorizontal,
   SquareStack, Wrench, X, Palette, LayoutGrid, type LucideIcon } from "lucide-react";
 import { VoiceWorkspace } from "../components/VoiceWorkspace";
+import { Chat } from "../components/Chat";
+import { MessageCircle } from "lucide-react";
 import { orbRegistry, resolveOrb, type OrbVariant } from "../components/orb/OrbRenderer";
 import { Artwork, Mark, type Theme } from "./artwork";
 import { contextSize, displayName, matches, resolveModel, storageSize, type Catalog, type Model } from "./models";
@@ -52,6 +54,7 @@ export default function Workspace() {
   const [preferredOrb, setOrb] = useState<OrbVariant>("particle");
   const orb = resolveOrb(preferredOrb);
   const [library, setLibrary] = useState(false);
+  const [chat, setChat] = useState(false);
   const appearance = useRef<HTMLDialogElement>(null);
   const [catalog, setCatalog] = useState<Catalog>();
   const [selected, setSelected] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export default function Workspace() {
     setOrb(resolveOrb(style));
     setTheme(themes.find(t => t.id === requested)?.id ?? "ink");
     setLibrary(params.get("view") === "models");
+    setChat(params.get("view") === "chat");
     setSelected(localStorage.getItem("aura.model"));
   }, []);
 
@@ -94,10 +98,12 @@ export default function Workspace() {
   const retry = () => setRevision(r => r + 1);
   const status = loading ? "Checking" : error ? "Offline" : "Ollama online";
 
-  function navigate(toModels: boolean) {
+  function navigate(toModels: boolean, toChat=false) {
+    setChat(toChat);
     setLibrary(toModels);
     const url = new URL(location.href);
     if (toModels) url.searchParams.set("view", "models");
+    else if (toChat) url.searchParams.set("view","chat");
     else url.searchParams.delete("view");
     history.replaceState(null, "", url);
   }
@@ -111,7 +117,8 @@ export default function Workspace() {
           </svg>AURA
         </div>
         <nav className="views" aria-label="Workspace">
-          <button aria-pressed={!library} onClick={() => navigate(false)}><AudioLines size={16}/> Voice</button>
+          <button aria-pressed={!library && !chat} onClick={() => navigate(false)}><AudioLines size={16}/> Voice</button>
+          <button aria-pressed={chat} onClick={() => navigate(false,true)}><MessageCircle size={16}/> Chat</button>
           <button aria-pressed={library} onClick={() => navigate(true)}><LayoutGrid size={15}/> Models</button>
         </nav>
         <dialog className="appearance" ref={appearance} aria-label="Appearance">
@@ -161,7 +168,8 @@ export default function Workspace() {
       </div>
     </header>
 
-    {!library ? <VoiceWorkspace variant={orb} model={active} openModels={() => navigate(true)}/> :
+    <Chat visible={chat} model={active?.name} openModels={()=>navigate(true)}/>
+    {chat ? null : !library ? <VoiceWorkspace variant={orb} model={active} openModels={() => navigate(true)}/> :
     <main className="wrap">
       <section className="hero" aria-live="polite">
         <Artwork theme={theme}/>

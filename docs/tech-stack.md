@@ -5,7 +5,7 @@
 | Build | Maven, executable JAR, `in.ritesh:jarvis` | Single backend artifact |
 | Java | Release 21 | Build with JDK 21 or a supported newer JDK, including JDK 25 |
 | Spring Boot | 4.1.3 | Manages web dependencies and packaging |
-| Spring Web | `spring-boot-starter-webmvc` | Servlet-based REST and future streaming endpoints |
+| Spring Web | `spring-boot-starter-webmvc` | Servlet-based REST and streaming endpoints |
 | Spring AI | BOM 2.0.2 and `spring-ai-starter-model-ollama` | Local model integration with provider-neutral interfaces |
 | Ollama | Qwen 3.5 9B and BGE-M3 | Separate generation and embedding workloads |
 | UI | Next.js App Router, TypeScript, CSS, Lucide and local Inter fonts | Browser model selection with no external font requests |

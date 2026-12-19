@@ -1,5 +1,19 @@
 # AURA
 
+## Phase 3A · Local conversation history
+
+The default **Tab only** mode requires no database. Refresh clears the active view. In **Saved chats** mode, use the history selector to reopen a conversation after refresh. New chat starts a separate thread. Stop and failed generations leave the last saved answer intact.
+
+To enable storage, provision an empty local MySQL database named `aura_db` with utf8mb4 and a dedicated account scoped to that database. In `backend/`, copy `.env.example` to `.env` if you do not already have one. Set `AURA_DB_USER` and `AURA_DB_PASSWORD` privately. Spring reads this file as Java properties, so omit shell quotes and escape literal backslashes as `\\`. OS environment variables take precedence. Keep credentials out of the frontend and source control.
+
+From `backend/`, run `mvn spring-boot:run "-Dspring-boot.run.profiles=mysql"` only when ready to apply Flyway migrations to `127.0.0.1:3306/aura_db`. The mysql profile loads `.env` relative to the working directory. Restart without this profile to disable access. Existing rows remain on disk.
+
+Messages are stored as plain text. Keep this single-user API on loopback. A save failure keeps subsequent replies in this tab until a new chat or successful reopen. Copy any unsaved text before switching.
+
+## Phase 2B.2 · Streaming chat
+
+Open [Chat](http://127.0.0.1:3000/?view=chat) and select a local model. Enter sends, Shift+Enter adds a line. Stop interrupts a reply and Retry replaces the latest response. New chat or refreshing clears the in-memory conversation.
+
 A local-first personal AI platform. **Jarvis** is the Maven application that runs the Spring Boot backend. AURA is the product name.
 
 ## Phase 2B.1 · Voice visualizations
@@ -8,7 +22,7 @@ Open **Voice** for a real-time audio visualization. **Try demo** uses synthetic 
 
 The [Particle Orb](http://127.0.0.1:3000/?theme=ink&orb=particle) renders a white dotted sphere on black using native WebGL 2. Canvas 2D draws the same style when WebGL is unavailable. Old Neural Orb links and saved selections also resolve to Particle Orb. Use the palette button to change the theme.
 
-The browser remembers the selected model and theme. While listening, the mic input meter shows the same volume envelope that drives particle movement. Visualization runs independently of Ollama and does not record, upload or transcribe audio. Chat generation and voice commands are future steps.
+The browser remembers the selected model and theme. While listening, the mic input meter shows the same volume envelope that drives particle movement. Visualization runs independently of Ollama and does not record, upload or transcribe audio. Voice commands are planned.
 
 ## Run locally
 
@@ -19,13 +33,13 @@ From the repository root in PowerShell, run the following.
 ```powershell
 Set-Location backend
 mvn package
-java -jar target/jarvis-0.1.0.jar
+java -jar target/jarvis-0.2.0.jar --server.port=8082
 ```
 
 Look for the Tomcat port and `Started JarvisApplication` in the startup log. For a configuration check that exits on its own, use the following command from `backend/`.
 
 ```powershell
-java -jar target/jarvis-0.1.0.jar --spring.main.web-application-type=none
+java -jar target/jarvis-0.2.0.jar --spring.main.web-application-type=none
 ```
 
 This check starts the Spring context without serving HTTP or generating a response. Keep the normal server running for the UI.
@@ -42,15 +56,15 @@ Open [AURA](http://127.0.0.1:3000/) or compare [Ink](http://127.0.0.1:3000/?them
 
 ## Configuration
 
-Defaults live in [application.yml](backend/src/main/resources/application.yml).
+Defaults live in [application.properties](backend/src/main/resources/application.properties). The [MySQL profile](backend/src/main/resources/application-mysql.properties) adds database settings.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `AURA_CHAT_MODEL` | `qwen3.5:9b` | Ollama model for generation |
 | `AURA_EMBEDDING_MODEL` | `bge-m3` | Ollama model for embeddings |
 | `SPRING_AI_OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama API |
-| `SERVER_PORT` | `8080` | Backend HTTP port |
-| `AURA_BACKEND_URL` | `http://127.0.0.1:8080` | Spring endpoint used by the Next.js server |
+| `SERVER_PORT` | `8082` | Backend HTTP port |
+| `AURA_BACKEND_URL` | `http://127.0.0.1:8082` | Spring endpoint used by the Next.js server |
 
 Keep the endpoint local for private prompts. No MySQL, Pinecone or cloud API credentials are needed in this phase.
 
