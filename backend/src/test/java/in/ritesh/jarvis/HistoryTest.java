@@ -1,7 +1,8 @@
 package in.ritesh.jarvis;
 
 import in.ritesh.jarvis.service.HistoryService;
-import in.ritesh.jarvis.service.HistoryService.*;
+import in.ritesh.jarvis.dto.request.HistoryRequest;
+import in.ritesh.jarvis.dto.request.HistoryRequest.Turn;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +20,12 @@ class HistoryTest {
         var id = UUID.randomUUID();
         var first = new Turn("Hello", "Hi", "gemma");
         var next = new Turn("Next", "Yes", "qwen");
-        history.save(id, new Change(first, -1, false));
+        history.save(id, new HistoryRequest(first, -1L, false));
         assertEquals(id.toString(), history.list().getFirst().id);
-        history.save(id, new Change(next, history.read(id).revision(), false));
+        history.save(id, new HistoryRequest(next, history.read(id).getRevision(), false));
         var retry = new Turn("Next", "Sure", "gemma");
-        history.save(id, new Change(retry, history.read(id).revision(), true));
-        assertThrows(ResponseStatusException.class, () -> history.save(id, new Change(first, 0, false)));
-        assertEquals(java.util.List.of(first, retry), history.read(id).turns());
+        history.save(id, new HistoryRequest(retry, history.read(id).getRevision(), true));
+        assertThrows(ResponseStatusException.class, () -> history.save(id, new HistoryRequest(first, 0L, false)));
+        assertEquals(java.util.List.of(first, retry), history.read(id).getTurns());
     }
 }

@@ -82,11 +82,11 @@ class ModelCatalogTest {
                 {"name":"embed"},{"name":"remote","remote_host":"example.com"},{"name":"broken"}]}
                 """;
         var result = getModels().body(ModelCatalog.class);
-        assertThat(result.defaultModel()).isEqualTo("test:9b");
-        assertThat(result.models()).hasSize(1);
-        assertThat(result.models().getFirst().aliases()).containsExactly("test:latest");
-        assertThat(result.models().getFirst().contextLength()).isEqualTo(8192);
-        assertThat(result.unavailableCount()).isOne();
+        assertThat(result.getDefaultModel()).isEqualTo("test:9b");
+        assertThat(result.getModels()).hasSize(1);
+        assertThat(result.getModels().getFirst().getAliases()).containsExactly("test:latest");
+        assertThat(result.getModels().getFirst().getContextLength()).isEqualTo(8192);
+        assertThat(result.getUnavailableCount()).isOne();
         assertThat(inspections).hasValue(3);
     }
 
@@ -96,8 +96,8 @@ class ModelCatalogTest {
                 {"models":[{"name":"embed"}]}
                 """;
         var result = getModels().body(ModelCatalog.class);
-        assertThat(result.models()).isEmpty();
-        assertThat(result.defaultModel()).isNull();
+        assertThat(result.getModels()).isEmpty();
+        assertThat(result.getDefaultModel()).isNull();
     }
 
     @Test

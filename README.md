@@ -1,5 +1,11 @@
 # AURA
 
+## Phase 4A · Approved memories
+
+The [memory API](docs/architecture.md#approved-memory-storage) stores individual facts separately from chat history. Create and edit requests require explicit approval. Archiving keeps the record and hides it from the active list. Chat does not yet extract or use memories.
+
+Review [V2__memories.sql](backend/src/main/resources/db/migration/V2__memories.sql) before restarting with the MySQL profile. Flyway applies pending migrations on startup. Run `mvn test` from `backend/` to exercise the API with an isolated H2 database.
+
 ## Phase 3A · Local conversation history
 
 The default **Tab only** mode requires no database. Refresh clears the active view. In **Saved chats** mode, use the history selector to reopen a conversation after refresh. New chat starts a separate thread. Stop and failed generations leave the last saved answer intact.

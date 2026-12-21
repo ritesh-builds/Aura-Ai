@@ -19,17 +19,17 @@ public class OllamaProvider implements AiProvider {
 
     @Override
     public boolean supports(String model) {
-        return models.listChatModels().models().stream().anyMatch(m -> m.name().equals(model));
+        return models.listChatModels().getModels().stream().anyMatch(m -> m.getName().equals(model));
     }
 
     @Override
     public Flux<String> generate(ChatRequest input) {
         var prompt = client.prompt()
-                .options(ChatOptions.builder().model(input.model()));
-        for (var turn : input.history()) {
-            prompt.messages(new org.springframework.ai.chat.messages.UserMessage(turn.question()),
-                    new org.springframework.ai.chat.messages.AssistantMessage(turn.answer()));
+                .options(ChatOptions.builder().model(input.getModel()));
+        for (var turn : input.getHistory()) {
+            prompt.messages(new org.springframework.ai.chat.messages.UserMessage(turn.getQuestion()),
+                    new org.springframework.ai.chat.messages.AssistantMessage(turn.getAnswer()));
         }
-        return prompt.user(input.message()).stream().content();
+        return prompt.user(input.getMessage()).stream().content();
     }
 }

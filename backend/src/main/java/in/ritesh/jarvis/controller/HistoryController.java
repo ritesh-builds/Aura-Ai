@@ -2,6 +2,9 @@ package in.ritesh.jarvis.controller;
 
 import in.ritesh.jarvis.entity.Conversation;
 import in.ritesh.jarvis.service.HistoryService;
+import in.ritesh.jarvis.dto.request.HistoryRequest;
+import in.ritesh.jarvis.dto.response.HistoryResponse;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -21,10 +24,10 @@ public class HistoryController {
     public List<Conversation> list() { return history.list(); }
 
     @GetMapping("/{id}")
-    public HistoryService.History read(@PathVariable UUID id) { return history.read(id); }
+    public HistoryResponse read(@PathVariable UUID id) { return history.read(id); }
 
     @PutMapping("/{id}")
-    public Conversation save(@PathVariable UUID id, @RequestBody HistoryService.Change change) {
+    public Conversation save(@PathVariable UUID id, @Valid @RequestBody HistoryRequest change) {
         return history.save(id, change);
     }
 }

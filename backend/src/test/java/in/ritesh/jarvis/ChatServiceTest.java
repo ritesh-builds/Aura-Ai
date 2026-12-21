@@ -36,7 +36,7 @@ class ChatServiceTest {
             assertThat(started.await(3, TimeUnit.SECONDS)).isTrue();
             assertThat(assertThrows(ChatException.class, () -> service.stream(request)).reason())
                     .isEqualTo(ChatException.Reason.DUPLICATE_ID);
-            service.stop(request.id());
+            service.stop(request.getId());
             assertThat(cancelled.await(3, TimeUnit.SECONDS)).isTrue();
             assertThat(service.stream(request).collectList().block(Duration.ofSeconds(3)))
                     .containsExactly(new ChatChunk("token", "Hi"), new ChatChunk("token", " there"),

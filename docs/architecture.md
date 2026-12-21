@@ -15,6 +15,36 @@ The controller owns HTTP. The service groups tags by digest, prefers the configu
 
 The response contains `models`, `defaultModel` and `unavailableCount`. Embedding-only and remote entries are excluded. One unreadable model does not suppress working models. The controller advice returns 502 for unusable metadata, 503 for connection failures and 504 for timeouts. Discovery is sequential. The frontend imposes a 15-second total timeout.
 
+## Approved memory storage
+
+The Spring backend exposes these loopback endpoints with the `mysql` profile and in isolated `historytest` tests. The default tab-only profile has no memory API. MemoryController delegates to MemoryService, which validates approval, content, source and revision before writing through MemoryRepository. No model calls this API.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/v1/memories` | Active facts, most recently updated first |
+| GET | `/api/v1/memories?status=ARCHIVED` | Archived facts |
+| POST | `/api/v1/memories` | Create a fact and return HTTP 201 with its ID and revision |
+| PUT | `/api/v1/memories/{id}` | Edit an active fact using the latest revision in the body |
+| PATCH | `/api/v1/memories/{id}/archive?revision=1` | Archive the specified revision and retain the row |
+
+### Example of an approved save
+
+```json
+{
+  "key": "user.language",
+  "content": "Use Hinglish for explanations.",
+  "type": "PREFERENCE",
+  "importance": 7,
+  "approved": true
+}
+```
+
+For an edit, include the current numeric `revision` alongside the same fields. An optional `sourceConversationId` on creation must identify an existing local conversation. Source and key remain fixed. Keys are trimmed, lowercased and unique across both statuses. Use letters and digits separated by dots, underscores or hyphens, starting with a letter. Keys allow 128 characters and content allows 2,000. Importance ranges from 1 to 10. Types are PERSONAL, PREFERENCE, EDUCATION, PROFESSIONAL, PROJECT, GOAL and HABIT.
+
+Missing approval or invalid input returns 400. Unknown IDs return 404. Duplicate keys, archived records and stale edits return 409. Timestamps use UTC. The last access time is reserved for future retrieval. Listing records leaves it unchanged.
+
+The client must obtain permission before setting `approved`. This flag cannot authenticate a caller. Local storage is plain text. A filter rejects common credential labels and some token formats, but cannot recognize all secrets. Keep sensitive data out of requests. Archiving retains the original content, including any separate conversation history. Automatic extraction, prompt retrieval and permanent removal are outside Phase 4A.
+
 ## First chat flow
 
 The optional mysql profile enables HistoryController, HistoryService and Spring Data JPA repositories. GET /api/v1/chat/history lists conversation summaries by most recent update. GET /api/v1/chat/history/{id} returns ordered turns and a revision. After a complete SSE reply the browser sends PUT to the same UUID with a turn (question, answer, model), revision (-1 for creation) and a replace flag for retry. This separate write means closing the tab before the save completes can lose that turn.

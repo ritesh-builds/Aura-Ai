@@ -23,15 +23,10 @@ public class DefaultChatService implements ChatService {
 
     @Override
     public Flux<ChatChunk> stream(ChatRequest input) {
-        if (input.id() == null || invalid(input.message()) || input.model() == null ||
-                input.history() == null || input.history().size() > 6 ||
-                input.history().stream().anyMatch(t -> t == null || invalid(t.question()) || invalid(t.answer()))) {
-            throw new ChatException(ChatException.Reason.INVALID_REQUEST);
-        }
         var stop = Sinks.<Boolean>one();
-        if (active.putIfAbsent(input.id(), stop) != null) throw new ChatException(ChatException.Reason.DUPLICATE_ID);
+        if (active.putIfAbsent(input.getId(), stop) != null) throw new ChatException(ChatException.Reason.DUPLICATE_ID);
         return Flux.defer(() -> {
-            if (!provider.supports(input.model())) {
+            if (!provider.supports(input.getModel())) {
                 return Flux.just(new ChatChunk("error", "Choose an installed local chat model."));
             }
             return provider.generate(input)
@@ -42,11 +37,7 @@ public class DefaultChatService implements ChatService {
           .timeout(Duration.ofSeconds(110))
           .onErrorReturn(new ChatChunk("error", "Generation failed. Check Ollama and retry."))
           .takeUntilOther(stop.asMono())
-          .doFinally(signal -> active.remove(input.id(), stop));
-    }
-
-    private static boolean invalid(String value) {
-        return value == null || value.isBlank() || value.length() > 16000;
+          .doFinally(signal -> active.remove(input.getId(), stop));
     }
 
     @Override

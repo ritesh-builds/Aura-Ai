@@ -1,5 +1,8 @@
 package in.ritesh.jarvis.service;
 
+import in.ritesh.jarvis.dto.request.HistoryRequest;
+import in.ritesh.jarvis.dto.request.HistoryRequest.Turn;
+import in.ritesh.jarvis.dto.response.HistoryResponse;
 import in.ritesh.jarvis.entity.*;
 import in.ritesh.jarvis.repository.*;
 import java.util.ArrayList;
@@ -15,10 +18,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Profile({"mysql", "historytest"})
 @Transactional(readOnly = true)
 public class HistoryService {
-    public record Turn(String question, String answer, String model) {}
-    public record Change(Turn turn, long revision, boolean replace) {}
-    public record History(long revision, List<Turn> turns) {}
-
     private final ConversationRepository conversations;
     private final MessageRepository messages;
 
@@ -31,7 +30,7 @@ public class HistoryService {
         return conversations.findAllByOrderByUpdatedAtDesc();
     }
 
-    public History read(UUID id) {
+    public HistoryResponse read(UUID id) {
         var chat = conversations.findById(id.toString())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var rows = messages.findByConversationIdOrderById(chat.id);
@@ -40,36 +39,30 @@ public class HistoryService {
             var answer = rows.get(i + 1);
             turns.add(new Turn(rows.get(i).content, answer.content, answer.model));
         }
-        return new History(chat.revision, turns);
+        return new HistoryResponse(chat.revision, turns);
     }
 
     @Transactional
-    public Conversation save(UUID id, Change change) {
-        var t = change.turn();
-        if (t == null || invalid(t.question(), 16000) || invalid(t.answer(), 1000000)
-                || invalid(t.model(), 255)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    public Conversation save(UUID id, HistoryRequest change) {
+        var t = change.getTurn();
         var chat = conversations.findById(id.toString()).orElseGet(() ->
-                new Conversation(id.toString(), t.question().split("\\R", 2)[0]
+                new Conversation(id.toString(), t.getQuestion().split("\\R", 2)[0]
                         .replaceFirst("(?s)^(.{1,80}).*$", "$1")));
-        if ((chat.revision == null ? -1L : chat.revision) != change.revision())
+        if ((chat.revision == null ? -1L : chat.revision) != change.getRevision().longValue())
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         chat.updatedAt = Math.max(chat.updatedAt + 1, System.currentTimeMillis());
-        if (change.replace()) {
-            var rows = messages.findByConversationIdOrderById(chat.id);
-            if (rows.isEmpty() || !rows.get(rows.size()-2).content.equals(t.question()))
+        if (change.getReplace()) {
+            var rows = messages.findTop2ByConversationIdOrderByIdDesc(chat.id);
+            if (rows.size() != 2 || !rows.get(1).content.equals(t.getQuestion()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT);
-            rows.getLast().content = t.answer();
-            rows.getLast().model = t.model();
+            rows.getFirst().content = t.getAnswer();
+            rows.getFirst().model = t.getModel();
         } else {
             conversations.save(chat);
-            messages.save(new Message(chat, "user", t.question(), t.model()));
-            messages.save(new Message(chat, "assistant", t.answer(), t.model()));
+            messages.save(new Message(chat, "user", t.getQuestion(), t.getModel()));
+            messages.save(new Message(chat, "assistant", t.getAnswer(), t.getModel()));
         }
         conversations.flush();
         return chat;
-    }
-
-    private boolean invalid(String text, int limit) {
-        return text == null || text.isBlank() || text.length() > limit;
     }
 }

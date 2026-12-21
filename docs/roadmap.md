@@ -11,7 +11,10 @@ Deliver one working feature at a time. From Phase 2, pair the backend contract w
 | 2C. Voice input | Local speech recognition and editable transcripts | Test Hinglish commands and confirm microphone access can be revoked |
 | 3A. History | Optional MySQL storage, Flyway and history selector | H2 tests cover reopen, continuation and retry |
 | 3B. Local MySQL integration | Next.js and Spring Boot share port 8082 for backend requests | Verified a Gemma reply, browser refresh, reopen and context-aware follow-up against MySQL. Server restart untested |
-| 4. Memory | Bounded context and user-controlled saved preferences | Forget a preference and verify that later prompts omit it |
+| 4A. Memory storage | Approved save, list, edit and archive APIs | Reject unapproved saves, duplicate keys and stale edits |
+| 4B. Extraction | Temporary suggestions and independent extraction model selection | Follow the chat model by default and preserve an explicit override |
+| 4C. Memory controls | Review, edit and forget preferences | Persist only confirmed facts |
+| 4D. Retrieval | Bounded context from relevant active memories | Omit archived and forgotten preferences from later prompts |
 | 5. Retrieval | Local documents, BGE-M3, optional Pinecone and citations | Verify citations against source passages and handle missing evidence |
 | 6. Tools | Typed tool calls, review screen and execution limits | Reject a changed or unapproved action before it reaches a tool |
 | 7. Automation | Evaluate MCP, voice and desktop control separately | Demonstrate a preview, scoped permissions and a reliable stop control in a test workspace |
