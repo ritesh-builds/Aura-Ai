@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Square, Plus, ChevronDown } from "lucide-react";
+import { MemorySuggestions } from "./MemorySuggestions";
 
-type Turn = { question:string; answer:string; model:string; error?:string; saved?:boolean };
+type Turn = { question:string; answer:string; model:string; error?:string; saved?:boolean; suggestionId?:string; source?:string };
 type ChatSummary = {id:string;title:string;revision:number};
 const historyUrl = "/api/v1/chat/history";
-type Job = { id:string; controller:AbortController };
+type Job = { id:string; controller:AbortController; extraction:string };
 
 function cancel(job:Job) {
   job.controller.abort();
@@ -17,7 +18,8 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
     .map(({question,answer})=>({question,answer:answer.slice(0,16000)}));
   const response = await fetch("/api/v1/chat/stream", {
     method:"POST", headers:{"Content-Type":"application/json"},signal:job.controller.signal,
-    body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history})
+    body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history,
+      extractionEnabled:job.extraction!=="off", extractionModel:job.extraction==="off" ? undefined : job.extraction || undefined})
   });
   if (!response.ok || !response.body) throw Error("Cannot reach chat. Check the backend and Ollama.");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -41,7 +43,10 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
   } finally { await reader.cancel().catch(()=>{}); }
 }
 
-export function Chat({model,openModels,visible}:{model?:string;openModels:()=>void;visible:boolean}) {
+export function Chat({model,models,openModels,visible}:{model?:string;models:string[];openModels:()=>void;visible:boolean}) {
+  const [extraction,setExtraction] = useState("");
+  useEffect(()=>{setExtraction(localStorage.getItem("aura.extractionModel") ?? "");},[]);
+  const unavailable = !!extraction && extraction!=="off" && !models.includes(extraction);
   const [turns,setTurns] = useState<Turn[]>([]);
   const [draft,setDraft] = useState("");
   const [busy,setBusy] = useState(false);
@@ -82,7 +87,7 @@ export function Chat({model,openModels,visible}:{model?:string;openModels:()=>vo
 
   async function send(question = draft.trim(), previous = turns) {
     if(!model || !question || active.current || busy || storage==="Checking history…") return;
-    const job = {id:crypto.randomUUID(),controller:new AbortController()};
+    const job = {id:crypto.randomUUID(),controller:new AbortController(),extraction:unavailable?"off":extraction};
     active.current = job;
     const replace = previous !== turns && !!turns.at(-1)?.saved;
     const turn:Turn = {question,answer:"",model,saved:replace};
@@ -103,11 +108,13 @@ export function Chat({model,openModels,visible}:{model?:string;openModels:()=>vo
           const chat:ChatSummary = await result.json();
           setCurrent(chat);
           setCatalog(old=>[chat,...old.filter(c=>c.id!==chat.id)]);
+          turn.source=chat.id;
           turn.saved=true;
-          update();
         } catch { setStorage("Save failed · Tab only"); }
         finally { setSaving(false); }
       }
+      if(job.extraction!=="off") turn.suggestionId=job.id;
+      update();
     } catch(error) {
       turn.error = job.controller.signal.aborted ? "Stopped" : (error as Error).message;
       update();
@@ -121,17 +128,31 @@ export function Chat({model,openModels,visible}:{model?:string;openModels:()=>vo
         if(catalog.length || storage.startsWith("Save failed")) setStorage("Saved chats");
       }}><Plus size={16}/> New chat</button>
     </div>
-    <div className="thread">
+    <div className="chatOptions">
       <select aria-label="Chat history" disabled={busy || !catalog.length} value="" onChange={e=>void reopen(e.target.value)}>
         <option value="" disabled>{storage}{storage==="Saved chats" && current ? " · "+current.title : ""}</option>
         {catalog.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}
       </select>
+      <label className="memoryModel">Memory extraction
+        <select value={extraction} onChange={e=>{
+          setExtraction(e.target.value);
+          localStorage.setItem("aura.extractionModel",e.target.value);
+        }}>
+          <option value="">Follow chat model</option>
+          <option value="off">Off</option>
+          {unavailable && <option value={extraction} disabled>Unavailable · Off</option>}
+          {models.map(name=><option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+    <div className="thread">
       {!turns.length && <section><h1>Ask AURA</h1><p>Local chat · {storage}</p></section>}
       {turns.map((t,i)=><article key={i}>
         <p className="question">{t.question}</p>
         <small>AURA · {t.model}</small>
         <p>{t.answer || (!t.error && "Thinking…")}</p>
         {t.error && <div role="status">{t.error}</div>}
+        {t.suggestionId && <MemorySuggestions key={t.suggestionId} requestId={t.suggestionId} source={t.source}/>}
         {i===turns.length-1 && !busy && <button onClick={()=>send(t.question,turns.slice(0,-1))}>Retry</button>}
       </article>)}
       <div ref={end}/>

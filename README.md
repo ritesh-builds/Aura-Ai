@@ -1,8 +1,14 @@
 # AURA
 
+## Phase 4B · Memory suggestions
+
+Open Chat and set **Memory extraction** to **Follow chat model**, an installed local model, or **Off**. The selection lives in the browser and applies to the next message. An unavailable selection disables extraction until the model returns or you switch it.
+
+After a successful reply, AURA checks the latest user message for personal statements. Review suggested quotes before choosing **Save** or **Dismiss**. Save requires a saved conversation and the memory migration. Dismiss hides the suggestion locally. Refreshing or switching conversations clears the cards. The original conversation follows its own history settings. Saved memories are not yet included in future prompts.
+
 ## Phase 4A · Approved memories
 
-The [memory API](docs/architecture.md#approved-memory-storage) stores individual facts separately from chat history. Create and edit requests require explicit approval. Archiving keeps the record and hides it from the active list. Chat does not yet extract or use memories.
+The [memory API](docs/architecture.md#approved-memory-storage) stores individual facts separately from chat history. Create and edit requests require explicit approval. Archiving keeps the record and hides it from the active list.
 
 Review [V2__memories.sql](backend/src/main/resources/db/migration/V2__memories.sql) before restarting with the MySQL profile. Flyway applies pending migrations on startup. Run `mvn test` from `backend/` to exercise the API with an isolated H2 database.
 

@@ -16,6 +16,11 @@ public class ChatRequest {
     @Size(max = 255)
     private String model;
 
+    @Size(max = 255)
+    private String extractionModel;
+
+    private boolean extractionEnabled = true;
+
     @NotBlank
     @Size(max = 16000)
     private String message;
@@ -39,6 +44,11 @@ public class ChatRequest {
 
     public String getModel() { return model; }
     public void setModel(String model) { this.model = model; }
+
+    public String getExtractionModel() { return extractionModel; }
+    public void setExtractionModel(String extractionModel) { this.extractionModel = extractionModel; }
+    public boolean isExtractionEnabled() { return extractionEnabled; }
+    public void setExtractionEnabled(boolean extractionEnabled) { this.extractionEnabled = extractionEnabled; }
 
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }

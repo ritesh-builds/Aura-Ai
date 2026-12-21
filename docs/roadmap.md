@@ -13,7 +13,7 @@ Deliver one working feature at a time. From Phase 2, pair the backend contract w
 | 3B. Local MySQL integration | Next.js and Spring Boot share port 8082 for backend requests | Verified a Gemma reply, browser refresh, reopen and context-aware follow-up against MySQL. Server restart untested |
 | 4A. Memory storage | Approved save, list, edit and archive APIs | Reject unapproved saves, duplicate keys and stale edits |
 | 4B. Extraction | Temporary suggestions and independent extraction model selection | Follow the chat model by default and preserve an explicit override |
-| 4C. Memory controls | Review, edit and forget preferences | Persist only confirmed facts |
+| 4C. Memory controls | Browse, search, add, edit, archive and restore | Handle stale edits and an empty last page without deleting facts |
 | 4D. Retrieval | Bounded context from relevant active memories | Omit archived and forgotten preferences from later prompts |
 | 5. Retrieval | Local documents, BGE-M3, optional Pinecone and citations | Verify citations against source passages and handle missing evidence |
 | 6. Tools | Typed tool calls, review screen and execution limits | Reject a changed or unapproved action before it reaches a tool |

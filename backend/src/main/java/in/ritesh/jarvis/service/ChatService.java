@@ -8,4 +8,5 @@ import reactor.core.publisher.Flux;
 public interface ChatService {
     Flux<ChatChunk> stream(ChatRequest input);
     void stop(UUID id);
+    boolean isBusy();
 }

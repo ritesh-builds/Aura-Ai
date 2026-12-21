@@ -2,8 +2,10 @@ import { backend } from "../../backend";
 
 export async function GET(request: Request) {
   const path = new URL(request.url).pathname;
-  if (!/^\/api\/v1\/chat\/history(\/[a-f0-9-]{36})?$/.test(path)
-      || (request.method === "PUT" && path.endsWith("history"))) return new Response(null,{status:404});
+  const history = /^\/api\/v1\/chat\/history(\/[a-f0-9-]{36})?$/.test(path);
+  const suggestions = /^\/api\/v1\/chat\/[a-f0-9-]{36}\/suggestions$/.test(path);
+  if ((!history && !suggestions) || (request.method === "PUT" && (suggestions || path.endsWith("history"))))
+    return new Response(null,{status:404});
   try {
     const result = await fetch(new URL(path,backend), {
       method: request.method, cache:"no-store", signal:request.signal,

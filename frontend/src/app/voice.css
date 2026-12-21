@@ -2,7 +2,22 @@
 .chat:not([hidden]) { display:flex; flex-direction:column; gap:18px; width:min(92%,780px); margin:auto; height:calc(100dvh - 80px); padding:20px 0 28px }
 .chatTop,.chat form { display:flex; justify-content:space-between; align-items:center }
 .chatTop { font-size:13px }
-.thread select { position:sticky; top:0; z-index:1; max-width:100%; padding:8px 12px; border-radius:12px; color:#eee; background:#171717; border:1px solid #444; font:inherit; font-size:13px }
+.chatOptions,.memoryModel { display:flex; gap:10px; align-items:center; justify-content:space-between; color:var(--muted); font-size:13px; min-width:0 }
+.chatOptions select { min-width:0; max-width:100%; font:inherit; padding:7px 10px; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:9px; text-overflow:ellipsis }
+.chatOptions > select { max-width:44% }
+.memoryModel select { max-width:56% }
+@media (max-width:680px) {
+  .chatOptions { align-items:stretch; flex-direction:column; gap:8px }
+  .chatOptions > select { max-width:100% }
+  .chat:not([hidden]) { gap:12px }
+}
+.suggestions { background:var(--panel); border:1px solid var(--line); padding:16px; margin-top:16px; border-radius:16px }
+.suggestions small { display:block; margin-top:8px }
+.memoryFact { border-top:1px solid var(--line); margin-top:12px; padding-top:4px }
+.memoryFact p { margin:6px 0 12px }
+.memoryActions,.memoryActions span { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:13px }
+.thread .memoryActions button { margin:0; text-decoration:none; padding:7px 12px; background:var(--soft); border-radius:9px; color:var(--fg) }
+.thread .memoryActions button:first-of-type:not(:only-of-type) { background:var(--accent); color:var(--onAccent) }
 .thread { flex:1; overflow:auto; padding:0 10px; scrollbar-width:thin; overflow-wrap:anywhere }
 .thread section { text-align:center; padding-top:15vh }
 .app .thread h1 { max-width:none; font-size:54px }

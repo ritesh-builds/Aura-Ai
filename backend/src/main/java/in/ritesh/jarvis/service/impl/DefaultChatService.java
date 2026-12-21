@@ -5,6 +5,9 @@ import in.ritesh.jarvis.dto.response.ChatChunk;
 import in.ritesh.jarvis.exception.ChatException;
 import in.ritesh.jarvis.provider.AiProvider;
 import in.ritesh.jarvis.service.ChatService;
+import in.ritesh.jarvis.service.memory.ChatCompletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
+import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,15 +18,25 @@ import reactor.core.publisher.Sinks;
 @Service
 public class DefaultChatService implements ChatService {
     private final AiProvider provider;
+    private final ApplicationEventPublisher events;
     private final ConcurrentHashMap<UUID, Sinks.One<Boolean>> active = new ConcurrentHashMap<>();
 
-    public DefaultChatService(AiProvider provider) {
+    public DefaultChatService(AiProvider provider, ApplicationEventPublisher events) {
         this.provider = provider;
+        this.events = events;
+    }
+
+    @Override
+    public boolean isBusy() {
+        return !active.isEmpty();
     }
 
     @Override
     public Flux<ChatChunk> stream(ChatRequest input) {
         var stop = Sinks.<Boolean>one();
+        String selected = input.getExtractionModel();
+        String model = selected == null || selected.isBlank() ? input.getModel() : selected;
+        var completed = new ChatCompletedEvent(input.getId(), input.getMessage(), model);
         if (active.putIfAbsent(input.getId(), stop) != null) throw new ChatException(ChatException.Reason.DUPLICATE_ID);
         return Flux.defer(() -> {
             if (!provider.supports(input.getModel())) {
@@ -37,6 +50,15 @@ public class DefaultChatService implements ChatService {
           .timeout(Duration.ofSeconds(110))
           .onErrorReturn(new ChatChunk("error", "Generation failed. Check Ollama and retry."))
           .takeUntilOther(stop.asMono())
+          .doOnNext(chunk -> {
+              if (input.isExtractionEnabled() && "complete".equals(chunk.getType())) {
+                  try {
+                      events.publishEvent(completed);
+                  } catch (RuntimeException failure) {
+                      LoggerFactory.getLogger(DefaultChatService.class).warn("Memory event could not be dispatched");
+                  }
+              }
+          })
           .doFinally(signal -> active.remove(input.getId(), stop));
     }
 

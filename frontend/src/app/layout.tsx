@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import "./voice.css";
+import "./memories.css";
 
 export const metadata: Metadata = {
   title: "AURA · Personal AI",

@@ -17,15 +17,31 @@ The response contains `models`, `defaultModel` and `unavailableCount`. Embedding
 
 ## Approved memory storage
 
+On a successful stream, DefaultChatService publishes a ChatCompletedEvent with the request ID, the current user message and the model selected at send time. Set `extractionEnabled` to false to opt out or pass an optional `extractionModel` in the chat body. The selection defaults to the chat model. PersonalFactPolicy filters likely personal statements and common sensitive patterns before the listener submits work. This heuristic can miss relevant facts or select irrelevant ones.
+
+One worker accepts ten waiting jobs and defers starting while chat is busy. The 60 second budget includes queue time. Already running local inference can still compete for GPU time. Spring AI requests structured JSON. The parser accepts up to three validated, distinct suggestions quoting the supplied message. A failed check does not change the completed chat.
+
+GET `/api/v1/chat/{requestId}/suggestions` returns 204 when no job is available. Otherwise it returns a state (PENDING, READY, BUSY or FAILED) and a suggestions array. The process keeps up to 128 jobs for five minutes, deduplicated by request ID. Results are temporary and lost on restart. Only an explicit Save sends the approved fact to the memory endpoint. No extraction task writes to the database.
+
 The Spring backend exposes these loopback endpoints with the `mysql` profile and in isolated `historytest` tests. The default tab-only profile has no memory API. MemoryController delegates to MemoryService, which validates approval, content, source and revision before writing through MemoryRepository. No model calls this API.
 
 | Method | Path | Result |
 | --- | --- | --- |
 | GET | `/api/v1/memories` | Active facts, most recently updated first |
 | GET | `/api/v1/memories?status=ARCHIVED` | Archived facts |
+| GET | `/api/v1/memories/search` | A page of facts filtered by status, category and text |
 | POST | `/api/v1/memories` | Create a fact and return HTTP 201 with its ID and revision |
 | PUT | `/api/v1/memories/{id}` | Edit an active fact using the latest revision in the body |
 | PATCH | `/api/v1/memories/{id}/archive?revision=1` | Archive the specified revision and retain the row |
+| PATCH | `/api/v1/memories/{id}/restore?revision=2` | Restore the current archived revision |
+
+### Browsing memories
+
+The Memories view calls Next.js at `GET /api/v1/memories`. The proxy forwards the query to Spring's `/api/v1/memories/search`. Existing callers of the original Spring list endpoint still receive an array.
+
+The search response includes `items`, `page`, `size`, `totalElements` and `totalPages`. Pages start at zero with 20 rows by default and a maximum of 100. Status defaults to ACTIVE. Filter by `type` and up to 128 characters of `q` for a case-insensitive substring match on key or content. Percent signs and underscores match literally. Sort values are NEWEST and OLDEST by update time, IMPORTANCE highest first, or KEY alphabetically. The ID breaks ties. Archive and restore require the latest revision. An outdated revision or incompatible state returns 409.
+
+The database limits returned rows. The existing status, updated time and ID index supports the default order. Substring searches, result counts and deep offsets can still be expensive. Measure these queries on representative MySQL data before adding indexes or switching to cursor pagination. Concurrent updates may move entries across page boundaries.
 
 ### Example of an approved save
 
@@ -43,7 +59,7 @@ For an edit, include the current numeric `revision` alongside the same fields. A
 
 Missing approval or invalid input returns 400. Unknown IDs return 404. Duplicate keys, archived records and stale edits return 409. Timestamps use UTC. The last access time is reserved for future retrieval. Listing records leaves it unchanged.
 
-The client must obtain permission before setting `approved`. This flag cannot authenticate a caller. Local storage is plain text. A filter rejects common credential labels and some token formats, but cannot recognize all secrets. Keep sensitive data out of requests. Archiving retains the original content, including any separate conversation history. Automatic extraction, prompt retrieval and permanent removal are outside Phase 4A.
+The client must obtain permission before setting `approved`. This flag cannot authenticate a caller. Local storage is plain text. A filter rejects common credential labels and some token formats, but cannot recognize all secrets. Keep sensitive data out of requests. Archiving retains the original content, including any separate conversation history. Prompt retrieval and permanent removal remain future work.
 
 ## First chat flow
 

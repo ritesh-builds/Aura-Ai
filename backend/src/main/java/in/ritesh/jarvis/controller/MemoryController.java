@@ -1,6 +1,8 @@
 package in.ritesh.jarvis.controller;
 
 import in.ritesh.jarvis.dto.request.MemoryRequest;
+import in.ritesh.jarvis.dto.request.MemorySearch;
+import in.ritesh.jarvis.dto.response.MemoryPage;
 import in.ritesh.jarvis.dto.response.MemoryResponse;
 import in.ritesh.jarvis.enums.MemoryStatus;
 import in.ritesh.jarvis.service.MemoryService;
@@ -25,6 +27,11 @@ public class MemoryController {
         return memories.list(status);
     }
 
+    @GetMapping("/search")
+    public MemoryPage search(@Valid @ModelAttribute MemorySearch query) {
+        return memories.search(query);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MemoryResponse save(@Valid @RequestBody MemoryRequest request) {
@@ -39,5 +46,10 @@ public class MemoryController {
     @PatchMapping("/{id}/archive")
     public MemoryResponse archive(@PathVariable long id, @RequestParam long revision) {
         return memories.archive(id, revision);
+    }
+
+    @PatchMapping("/{id}/restore")
+    public MemoryResponse restore(@PathVariable long id, @RequestParam long revision) {
+        return memories.restore(id, revision);
     }
 }

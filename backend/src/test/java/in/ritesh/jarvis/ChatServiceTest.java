@@ -21,6 +21,7 @@ class ChatServiceTest {
     void stopsGenerationAndAllowsRetry() throws Exception {
         var started = new CountDownLatch(1);
         var cancelled = new CountDownLatch(1);
+        var events = new java.util.concurrent.CopyOnWriteArrayList<Object>();
         var service = new DefaultChatService(new AiProvider() {
             public boolean supports(String model) { return true; }
 
@@ -29,7 +30,7 @@ class ChatServiceTest {
                 return Flux.<String>never().doOnRequest(n -> started.countDown())
                         .doOnCancel(cancelled::countDown);
             }
-        });
+        }, events::add);
         var request = new ChatRequest(UUID.randomUUID(), "local", "hello", List.of());
         var first = service.stream(request).subscribe();
         try {
@@ -38,9 +39,11 @@ class ChatServiceTest {
                     .isEqualTo(ChatException.Reason.DUPLICATE_ID);
             service.stop(request.getId());
             assertThat(cancelled.await(3, TimeUnit.SECONDS)).isTrue();
+            assertThat(events).isEmpty();
             assertThat(service.stream(request).collectList().block(Duration.ofSeconds(3)))
                     .containsExactly(new ChatChunk("token", "Hi"), new ChatChunk("token", " there"),
                             new ChatChunk("complete", ""));
+            assertThat(events).hasSize(1);
         } finally {
             first.dispose();
         }

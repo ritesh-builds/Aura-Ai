@@ -1,0 +1,72 @@
+.memories { width:min(92%,960px); padding:clamp(24px,5vw,64px) 0 }
+.memLine,.memChoices,.memTools,.memMeta,.memTabs > div { display:flex; align-items:center; gap:12px }
+.memLine { justify-content:space-between }
+.memories h1 { margin:0; font-size:clamp(38px,5vw,62px); max-width:none; letter-spacing:-.052em }
+.memPrimary { padding:12px 18px; background:var(--accent); color:var(--onAccent); border-radius:12px; font-size:14px; font-weight:580; white-space:nowrap }
+.memPrimary:hover { box-shadow:0 3px 14px #0002 }
+.memories button:disabled { cursor:default; opacity:.55 }
+.memTabs { border-bottom:1px solid var(--line); margin:28px 0 20px; scroll-margin:14px }
+.memTabs > div { gap:26px }
+.memTabs > div button { margin-bottom:-1px; border-bottom:2px solid transparent; padding:15px 0; height:52px; color:var(--muted); font-weight:550 }
+.memTabs > div button[aria-pressed=true] { color:var(--fg); border-color:var(--accent) }
+.memTabs span { border-radius:30px; background:var(--soft); min-width:24px; padding:4px 8px; font-size:12px }
+.memFilters { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; margin-bottom:22px }
+.memFilters label,.memories select,.memoryDialog :is(input:not([type=range]),textarea) { font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line); padding:11px 13px; border-radius:10px; min-width:0 }
+.memFilters label { display:flex; gap:10px; align-items:center; color:var(--muted) }
+.memFilters input { min-width:0; flex:1; outline:none; color:var(--fg) }
+.memFilters label:focus-within,.memories select:focus-visible,.memoryDialog :is(input,textarea):focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.memResults { border:1px solid var(--line); border-radius:18px; background:var(--panel); overflow:hidden }
+.memResults[aria-busy=true] { opacity:.6 }
+.memEmpty { display:grid; justify-items:center; gap:14px; padding:72px 20px; text-align:center }
+.memEmpty svg { color:var(--muted) }
+.memEmpty p,.memEmpty button { color:var(--muted); margin:0; line-height:1.5 }
+.memEmpty button { text-decoration:underline }
+.memRow { padding:25px; display:grid; align-items:start; grid-template-columns:42px minmax(0,1fr) auto; gap:16px }
+.memRow + .memRow,.memPager { border-top:1px solid var(--line) }
+.memSymbol { display:grid; place-items:center; width:42px; height:42px; background:var(--soft); border-radius:14px }
+.memMeta { color:var(--muted); font-size:12px; flex-wrap:wrap; gap:5px 14px; overflow-wrap:anywhere }
+.memMeta strong { color:var(--fg); font-size:13px; font-weight:580 }
+.memBody p,.memQuote { font-size:16px; line-height:1.55; overflow-wrap:anywhere; white-space:pre-wrap; margin:7px 0 12px }
+.memTools { gap:2px }
+.memTools button,.memPager button,.memChoices button:not(.memPrimary) { color:var(--muted); padding:9px; font-size:13px; border-radius:9px }
+.memTools button:hover,.memPager button:enabled:hover,.memChoices button:not(.memPrimary):hover { background:var(--soft); color:var(--fg) }
+.memPager { padding:14px 20px; font-size:13px }
+.memToast { position:fixed; z-index:4; bottom:22px; left:50%; transform:translateX(-50%); padding:12px 20px; color:var(--panel); background:var(--fg); border-radius:24px; box-shadow:0 8px 30px #0002 }
+.memoryDialog { width:min(92%,480px); border-radius:18px }
+.memoryDialog form { display:grid; gap:18px; padding:26px }
+.memoryDialog label { display:grid; gap:8px; font-size:13px; font-weight:520 }
+.memoryDialog input[readonly] { opacity:.7 }
+.memoryDialog textarea { resize:vertical; line-height:1.5 }
+.memoryDialog input[type=range] { accent-color:var(--accent); width:100% }
+.memoryDialog p { margin:0; line-height:1.6 }
+.memoryDialog [role=alert] { padding:12px; border-radius:10px; background:var(--soft) }
+.memQuote { padding:14px; border-radius:10px; background:var(--soft); max-height:40vh; overflow:auto }
+.memChoices { justify-content:flex-end }
+@media (max-width:1020px) {
+  .views button { padding-inline:10px; gap:5px }
+}
+@media (max-width:800px) {
+  .views { width:min(100%,460px) }
+  .views button { padding-inline:5px }
+  .memRow { padding:18px; gap:12px; grid-template-columns:36px minmax(0,1fr) }
+  .memSymbol { width:36px; height:36px; border-radius:10px }
+  .memTools { grid-column:2; margin:-4px 0 -6px -9px }
+}
+@media (max-width:620px) {
+  .memFilters { grid-template-columns:1fr 1fr }
+  .memFilters label { grid-column:1/-1 }
+  .memFilters select { font-size:13px; padding:10px 6px }
+  .memHeading .memPrimary { padding:10px; font-size:13px; gap:4px }
+  .memTabs { margin-top:14px }
+  .memBody p { font-size:15px }
+  .memPager { padding:10px 4px; gap:2px }
+  .memoryDialog form { padding:20px }
+}
+@media (max-width:450px) {
+  .views button svg { display:none }
+  .views button { padding-inline:2px; font-size:12px }
+}
+@media (max-width:360px) {
+  .memories h1 { font-size:30px }
+  .memHeading .memPrimary svg { display:none }
+}

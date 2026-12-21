@@ -62,6 +62,11 @@ public class Memory {
         updatedAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
+    public void restore() {
+        status = MemoryStatus.ACTIVE;
+        updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
     public Long getId() { return id; }
     public String getKey() { return key; }
     public String getContent() { return content; }
