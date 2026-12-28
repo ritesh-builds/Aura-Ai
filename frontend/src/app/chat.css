@@ -1,0 +1,159 @@
+/* Shared model picker and conversation settings */
+.menuAnchor { position:relative; min-width:0 }
+.menuAnchor > button { max-width:100%; height:40px; border-radius:12px; font-size:14px; font-weight:540 }
+.modelPicker > button { border:1px solid var(--line); padding:0 13px; background:var(--panel); gap:10px; border-radius:22px }
+.modelPicker > button span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.modelPicker .mark { width:18px; height:18px; flex:none }
+.modelPicker > button[aria-expanded=true] > svg:last-child { transform:rotate(180deg) }
+.modelPicker > button:hover,.modelPicker > button[aria-expanded=true] { border-color:#666 }
+.voice .modelPicker { max-width:85% }
+.menuPanel {
+  position:absolute; z-index:8; top:calc(100% + 9px); left:0; width:min(295px,calc(100vw - 84px));
+  max-height:min(54dvh,450px); padding:7px; overflow:auto; overscroll-behavior:contain;
+  background:#141416; border:1px solid #ffffff21; border-radius:17px;
+  box-shadow:0 16px 45px #000b; text-align:left; font-size:13px;
+}
+.voice .menuPanel { left:50%; transform:translateX(-50%) }
+.menuPanel > strong { display:block; padding:9px 11px; font-size:12px; color:var(--muted); font-weight:550 }
+.menuPanel button { width:100%; gap:12px; justify-content:flex-start; text-align:left; padding:11px; border-radius:10px }
+.menuPanel button:hover,.menuPanel button[aria-pressed=true] { background:#ffffff0c }
+.menuPanel button > span { flex:1; overflow-wrap:anywhere; font-weight:520 }
+.menuPanel small { display:block; margin-top:3px; color:var(--muted); font-size:12px; font-weight:400 }
+.menuPanel .manageModels { margin-top:6px; color:#d7d7dc; border-top:1px solid var(--line); border-radius:0 0 10px 10px }
+.menuPanel p { font-size:12px; color:var(--muted); line-height:1.5; margin:0 11px 10px }
+.chatSettings { flex:none }
+.chatSettings .menuPanel { right:0; left:auto; padding:10px }
+.chatSettings label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:12px 10px; gap:10px; border-top:1px solid var(--line) }
+.chatSettings select { width:100%; padding:9px; background:#212124; color:inherit; border:1px solid var(--line); border-radius:9px; font:inherit }
+.chatSettings input { width:17px; height:17px; accent-color:var(--accent) }
+
+/* The header and composer stay in view. The two columns scroll independently. */
+.app[data-view=chat] { height:100dvh; min-height:0; overflow:hidden }
+.app[data-view=chat] > header { flex:none }
+.chat:not([hidden]) { display:flex; flex:1; min-height:0; min-width:0 }
+.chat button:disabled { opacity:.5; cursor:default }
+.chat :is(.thread,.historyList,.menuPanel,textarea,pre),.voice .menuPanel { scrollbar-width:none }
+.chat :is(.thread,.historyList,.menuPanel,textarea,pre)::-webkit-scrollbar,.voice .menuPanel::-webkit-scrollbar { display:none }
+.chatIcon,.chatSettings > button { height:38px; width:38px; flex:none; color:#b8b8c0; border-radius:11px }
+.chatIcon:hover,.chatSettings > button:is(:hover,[aria-expanded=true]),.tempToggle:hover { color:white; background:#ffffff0e }
+.chat .mobileHistory { display:none }
+.chat > .desktopHistory { width:clamp(238px,20vw,298px); flex:none; min-height:0 }
+.historyDrawer { width:min(87vw,330px); height:100dvh; max-height:none; margin:0; border:0; border-radius:0 }
+.historyPanel {
+  height:100%; min-height:0; display:flex; flex-direction:column; padding:16px 14px 0;
+  border-right:1px solid #ffffff13; background:#0b0b0d;
+}
+.historyHeading,.historyFoot { display:flex; align-items:center; justify-content:space-between }
+.historyHeading { padding-left:10px; margin-bottom:13px }
+.historyHeading h2 { font:580 17px/1.2 "Inter Variable",sans-serif; letter-spacing:-.035em }
+.newThread,.historySearch { min-height:41px; gap:10px; padding:0 13px; border-radius:12px; font-size:13px }
+.newThread { justify-content:flex-start; background:#202024; border:1px solid #ffffff0b; font-weight:550 }
+.newThread:hover { background:#29292e }
+.historySearch { display:flex; align-items:center; color:var(--muted); margin:7px 0 3px }
+.historySearch:focus-within { box-shadow:inset 0 0 0 1px #666; background:#141416 }
+.historySearch input { flex:1; min-width:0; outline:none; color:var(--fg) }
+.historySearch input::placeholder { color:var(--muted) }
+.historySearch button { width:22px; height:32px }
+.historyList { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:1px 4px 24px }
+.historyList:focus-visible,.thread:focus-visible { outline:1px solid #ffffff55; outline-offset:-2px }
+.historyGroup h3 { margin:20px 9px 7px; color:#94949e; font-size:12px; font-weight:520 }
+.historyGroup button { width:100%; padding:11px 10px; gap:10px; border-radius:10px; font-size:13px; color:#ceced4; text-align:left; justify-content:flex-start }
+.historyGroup button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.historyGroup button svg { color:#898990 }
+.historyGroup button:hover { background:#ffffff09 }
+.historyGroup button[aria-current=true] { background:#242428; color:#fff }
+.historyGroup button[aria-current=true] svg { color:var(--accent) }
+.historyList p { color:var(--muted); font-size:13px; padding:0 10px }
+.historyFoot { color:var(--muted); font-size:12px; padding:12px 0 max(12px,env(safe-area-inset-bottom)) 8px; border-top:1px solid #ffffff13 }
+
+/* Conversation */
+.chatMain {
+  --reading:min(calc(100% - 48px),780px);
+  display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; position:relative;
+}
+.chatTop { display:flex; align-items:center; gap:10px; padding:16px clamp(14px,2vw,34px); flex:none }
+.tempToggle { margin-left:auto; color:#c1c1c8; font-size:13px; border-radius:12px; min-height:38px; padding:0 11px; flex:none }
+.tempToggle i { display:flex; background:#49494f; width:30px; padding:3px; border-radius:18px }
+.tempToggle i::before { content:""; width:12px; height:12px; background:#fff; border-radius:50% }
+.tempToggle[aria-checked=true] { color:var(--accent); background:#ffffff0d }
+.tempToggle[aria-checked=true] i { justify-content:flex-end; background:var(--accent) }
+.tempToggle[aria-checked=true] i::before { background:#121215 }
+.desktopHistory + .historyDrawer + .chatMain .quickNew { display:none }
+.chatNotice { color:#ebcca5; padding:8px 20px; font-size:13px; text-align:center }
+.thread { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere }
+.thread > article,.thread > section,.composeArea { width:var(--reading); margin-inline:auto }
+.thread > section { display:grid; justify-items:center; align-content:center; min-height:94%; text-align:center }
+.app .thread h1 { max-width:none; font:510 clamp(31px,4vw,46px)/1.13 "Inter Variable",sans-serif; margin:19px 0 0; letter-spacing:-.05em }
+.thread section p { margin:12px 0; color:var(--muted); font-size:14px; line-height:1.55 }
+.chatEmblem { width:68px; height:68px; border-radius:50%; background:radial-gradient(circle,#fff 1px,transparent 1.3px) center / 4px 4px; mask-image:radial-gradient(closest-side,#0002 35%,#fff 90%,transparent) }
+.thread article { margin-block:16px 38px; font-size:16px; line-height:1.68 }
+.thread small,.thread button,.thread [role=status] { color:var(--muted); font-size:13px }
+.thread article > button { margin-top:8px; padding:6px 0; gap:6px }
+.thread article > button:hover { color:white }
+.question { white-space:pre-wrap; margin:0 0 25px auto; background:#1d1d21; padding:12px 19px; border-radius:22px 22px 6px 22px; width:fit-content; max-width:85% }
+.answerText :is(p,ol,ul,pre) { margin:10px 0 15px }
+.answerText :is(ul,ol) { padding-left:24px }
+.answerText li + li { margin-top:5px }
+.answerText h3 { margin:20px 0 6px; font-size:18px; line-height:1.4 }
+.answerText code { font-size:.9em; background:#202026; border-radius:5px; padding:.14em .35em }
+.answerText pre { overflow:auto; background:#101013; border:1px solid var(--line); border-radius:14px; padding:16px }
+.answerText pre code { padding:0; background:none }
+.composeArea { position:relative; padding:8px 0 max(22px,env(safe-area-inset-bottom)) }
+.composeArea > small { display:block; color:var(--muted); text-align:center; margin:9px 0 0; font-size:12px }
+.composeArea form { display:flex; align-items:flex-end; background:#121215; border:1px solid #333338; border-radius:24px; padding:12px; gap:10px }
+.composeArea form:focus-within { border-color:#777; box-shadow:0 0 0 3px #ffffff08 }
+.composeArea textarea { min-width:0; flex:1; padding:7px 7px; min-height:40px; max-height:24dvh; resize:none; field-sizing:content; background:none; border:none; outline:none; color:inherit; font:inherit; font-size:16px; line-height:1.6 }
+.composeArea form button,.jumpLatest { flex:none; width:40px; height:40px; border-radius:50%; background:var(--accent); color:#090909 }
+.jumpLatest { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); width:34px; height:34px; background:#222226; border:1px solid #444; color:white; box-shadow:0 4px 15px #0009 }
+
+/* Memory details and suggestions */
+.thread .usedMemories { margin:12px 0; font-size:13px }
+.usedMemories summary { cursor:pointer; display:flex; gap:7px; align-items:center; width:fit-content; color:var(--muted); padding:6px 0 }
+.usedMemories summary::-webkit-details-marker { display:none }
+.usedMemories[open] summary svg:last-child { transform:rotate(180deg) }
+.usedMemories ul { margin:10px 0; padding:0; list-style:none; background:var(--panel); border:1px solid var(--line); border-radius:14px }
+.usedMemories li { padding:12px 16px }
+.usedMemories li + li { border-top:1px solid var(--line) }
+.usedMemories code { color:var(--muted) }
+.thread .usedMemories p { font-size:14px; margin:4px 0 0 }
+.thread .noMemory { display:block }
+.suggestions { background:var(--panel); border:1px solid var(--line); padding:16px; margin-top:16px; border-radius:16px }
+.suggestions small { display:block; margin-top:8px }
+.memoryFact { border-top:1px solid var(--line); margin-top:12px; padding-top:4px }
+.memoryFact p { margin:6px 0 12px }
+.memoryActions,.memoryActions span { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:13px }
+.thread .memoryActions button { margin:0; text-decoration:none; padding:7px 12px; background:var(--soft); border-radius:9px; color:var(--fg) }
+.thread .memoryActions button:first-of-type:not(:only-of-type) { background:var(--accent); color:var(--onAccent) }
+
+@media(max-width:900px) {
+  .chat .mobileHistory { display:inline-flex }
+  .chat .desktopHistory { display:none }
+  .chatTop { gap:5px; padding:12px 14px }
+  .chatMain { --reading:calc(100% - 36px) }
+  .tempToggle { font-size:12px }
+}
+@media(max-width:600px) {
+  .chatTop { gap:2px; padding:10px 9px }
+  .chatTop .modelPicker > button { font-size:13px; padding:0 10px; gap:6px; height:36px }
+  .chatTop .modelPicker > button .mark { display:none }
+  .chatTop .menuPanel { width:min(285px,calc(100vw - 64px)) }
+  .tempToggle { padding:0 7px; gap:6px }
+  .tempToggle > svg { display:none }
+  .tempToggle i { width:26px }
+  .tempToggle i::before { width:10px; height:10px }
+  .chatIcon,.chatSettings > button { width:35px; height:38px }
+  .thread article { font-size:15px; margin-block:12px 25px }
+  .question { padding:10px 15px; margin-bottom:18px }
+  .composeArea { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+  .composeArea form { padding:8px; border-radius:21px }
+}
+@media(max-width:430px) {
+  .tempToggle { font-size:11px; padding:0 4px }
+  .chat .quickNew { display:none }
+}
+@media(max-width:350px) {
+  .tempToggle > svg { display:block }
+  .tempToggle span { display:none }
+}
+.composeArea > small button { margin-left:10px; color:var(--fg); text-decoration:underline; text-underline-offset:3px }
+.historyFoot span { line-height:1.5 }

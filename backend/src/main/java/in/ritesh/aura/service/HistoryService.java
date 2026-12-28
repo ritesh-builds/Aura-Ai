@@ -48,8 +48,16 @@ public class HistoryService {
         var chat = conversations.findById(id.toString()).orElseGet(() ->
                 new Conversation(id.toString(), t.getQuestion().split("\\R", 2)[0]
                         .replaceFirst("(?s)^(.{1,80}).*$", "$1")));
-        if ((chat.revision == null ? -1L : chat.revision) != change.getRevision().longValue())
+        long expected = change.getRevision();
+        long actual = chat.revision == null ? -1L : chat.revision;
+        if (actual != expected) {
+            // The transaction may have committed just before the client lost the response.
+            // Acknowledge only the exact last turn at the immediately following revision.
+            if (actual >= 0 && expected == actual - 1 && matchesLatest(chat, t)) {
+                return chat;
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
         chat.updatedAt = Math.max(chat.updatedAt + 1, System.currentTimeMillis());
         if (change.getReplace()) {
             var rows = messages.findTop2ByConversationIdOrderByIdDesc(chat.id);
@@ -64,5 +72,16 @@ public class HistoryService {
         }
         conversations.flush();
         return chat;
+    }
+
+    private boolean matchesLatest(Conversation chat, Turn turn) {
+        var rows = messages.findTop2ByConversationIdOrderByIdDesc(chat.id);
+        if (rows.size() != 2) return false;
+        Message answer = rows.getFirst();
+        Message question = rows.get(1);
+        return "assistant".equals(answer.speaker) && "user".equals(question.speaker)
+                && turn.getQuestion().equals(question.content)
+                && turn.getAnswer().equals(answer.content)
+                && turn.getModel().equals(answer.model);
     }
 }

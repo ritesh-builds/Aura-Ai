@@ -102,6 +102,13 @@ export default function Workspace() {
   const retry = () => setRevision(r => r + 1);
   const status = loading ? "Checking" : error ? "Offline" : "Ollama online";
 
+  function selectModel(name: string) {
+    setSelected(name);
+    localStorage.setItem("aura.model", name);
+  }
+
+  const selection = { model: active, models: all, selectModel, openModels: () => navigate("models") };
+
   function navigate(next: View) {
     setView(next);
     const url = new URL(location.href);
@@ -110,7 +117,7 @@ export default function Workspace() {
     history.replaceState(null, "", url);
   }
 
-  return <div className={`app ${theme} ${library || view === "memories" ? "library" : "orbPage"}`} data-orb={orb}>
+  return <div className={`app ${theme} ${library || view === "memories" ? "library" : "orbPage"}`} data-orb={orb} data-view={view}>
     <header>
       <div className="wrap nav">
         <div className="brand">
@@ -171,8 +178,8 @@ export default function Workspace() {
       </div>
     </header>
 
-    <Chat visible={chat} model={active?.name} models={all.map(m=>m.name)} openModels={()=>navigate("models")}/>
-    {view === "memories" ? <Memories/> : chat ? null : !library ? <VoiceWorkspace variant={orb} model={active} openModels={() => navigate("models")}/> :
+    <Chat visible={chat} {...selection}/>
+    {view === "memories" ? <Memories/> : chat ? null : !library ? <VoiceWorkspace variant={orb} {...selection}/> :
     <main className="wrap">
       <section className="hero" aria-live="polite">
         <Artwork theme={theme}/>
@@ -216,7 +223,7 @@ export default function Workspace() {
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f || "All models"}</button>)}</div>}
         <div className="models">
           {visible.map(m => <button key={m.name} aria-pressed={m.name === active?.name}
-            className="card" onClick={() => { setSelected(m.name); localStorage.setItem("aura.model", m.name); }}>
+            className="card" onClick={() => selectModel(m.name)}>
             <span className="identity">
               <span className="logo"><Mark model={m.name}/></span>
               <span className="cardText">

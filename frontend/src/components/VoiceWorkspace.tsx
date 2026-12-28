@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LockKeyhole, Mic, Pause, Play, Square } from "lucide-react";
+import { LockKeyhole, Mic, Pause, Play, Square } from "lucide-react";
 import { useAudioAnalyzer } from "../hooks/useAudioAnalyzer";
 import { OrbRenderer, type OrbVariant } from "./orb/OrbRenderer";
-import { displayName, type Model } from "../app/models";
-import { Mark } from "../app/artwork";
+import { ModelPicker, type ModelSelection } from "./ModelPicker";
 import { VoiceStage } from "../../components/VoiceStage";
 import type { OrbProps } from "./orb/types";
 
@@ -17,11 +16,7 @@ const titles = {
   error: "Microphone unavailable",
 };
 
-type Props = {
-  variant: OrbVariant;
-  model?: Model;
-  openModels: () => void;
-};
+type Props = ModelSelection & { variant: OrbVariant };
 
 function InputLevel({ audio, preview }: Pick<OrbProps, "audio"> & { preview: boolean }) {
   const meter = useRef<HTMLMeterElement>(null);
@@ -36,12 +31,11 @@ function InputLevel({ audio, preview }: Pick<OrbProps, "audio"> & { preview: boo
   </label>;
 }
 
-export function VoiceWorkspace({ model, variant, openModels }: Props) {
+export function VoiceWorkspace({ variant, ...selection }: Props) {
   const { audio, state, error, listen, demo, stop } = useAudioAnalyzer();
   const [reduced, setReduced] = useState(false);
   const mic = state === "listening" || state === "requesting";
   const preview = state === "demo";
-  const name = model && displayName(model);
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -52,11 +46,7 @@ export function VoiceWorkspace({ model, variant, openModels }: Props) {
   }, []);
 
   return <main className="voice">
-    <button className="modelLink" onClick={openModels} aria-label="Open model library">
-      {model && <Mark model={model.name}/>}
-      <span>{name ? [name.name, name.variant].filter(Boolean).join(" ") : "Choose model"}</span>
-      <ChevronDown size={15}/>
-    </button>
+    <ModelPicker {...selection}/>
     <VoiceStage
       visual={<OrbRenderer variant={variant} audio={audio} state={state}
         reduceMotion={reduced} color="#ffffff"/>}

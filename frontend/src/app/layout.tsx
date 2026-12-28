@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import "./voice.css";
 import "./memories.css";
+import "./chat.css";
 
 export const metadata: Metadata = {
   title: "AURA AI · Local workspace",

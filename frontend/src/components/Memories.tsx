@@ -25,7 +25,8 @@ const pretty = (name: string) => name[0] + name.slice(1).toLowerCase();
 const categories = Object.keys(types).map(type => <option key={type} value={type}>{pretty(type)}</option>);
 const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
 
-function MemoryDialog({ command, close, done }: {
+function MemoryDialog({ command, close, done, storageError, checking, retry }: {
+  storageError: string; checking: boolean; retry: () => void;
   command: Command; close: () => void; done: (message: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,6 +35,7 @@ function MemoryDialog({ command, close, done }: {
   const [conflict, setConflict] = useState(false);
   const { kind } = command;
   const item = command.kind === "add" ? undefined : command.item;
+  const offline = kind === "add" && !!storageError;
   const editing = kind === "add" || kind === "edit";
   const [importance, setImportance] = useState(item?.importance ?? 5);
   const title = pretty(kind) + " memory";
@@ -43,7 +45,7 @@ function MemoryDialog({ command, close, done }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || conflict) return;
+    if (busy || conflict || offline || checking) return;
     const form = new FormData(event.currentTarget);
     const url = item ? endpoint + "/" + item.id : endpoint;
     const suffix = !editing && item ? "/" + kind + "?revision=" + item.revision : "";
@@ -63,6 +65,9 @@ function MemoryDialog({ command, close, done }: {
       });
       if (response.status === 409 && !item) {
         setError("This key is already in use. Edit the active memory or restore it from Archived.");
+      } else if (!item && (response.status === 404 || response.status === 503)) {
+        setError("Save was not confirmed. Your draft is still here. Check for an existing memory before retrying.");
+        retry();
       } else if (response.status === 409 || response.status === 404) {
         setConflict(true);
         setError("This memory has changed. Copy any unsaved text and reload the list.");
@@ -85,6 +90,12 @@ function MemoryDialog({ command, close, done }: {
         <h2 id="memoryTitle">{title}</h2>
         <button type="button" className="icon" aria-label="Close" disabled={busy} onClick={close}><X size={18}/></button>
       </div>
+      {kind === "add" && (offline || checking) && <div className="storageHelp" role="status">
+        {checking ? "Checking storage…" : <>
+          <p>{storageError} You can keep editing this draft while the form is open.</p>
+          <button type="button" onClick={() => { setError(""); retry(); }}>Retry connection</button>
+        </>}
+      </div>}
       {editing ? <>
         <label>Memory key
           <input name="key" required readOnly={!!item} defaultValue={item?.key} maxLength={128}
@@ -104,11 +115,11 @@ function MemoryDialog({ command, close, done }: {
         <p>{kind === "archive" ? "You can restore this memory from Archived at any time."
           : "This memory will reappear in your active list."}</p>
       </>}
-      {error && <p role="alert">{error}</p>}
+      {error && !offline && !checking && <p role="alert">{error}</p>}
       <div className="memChoices">
         <button type="button" disabled={busy} onClick={close}>Cancel</button>
         {conflict ? <button className="memPrimary" type="button" onClick={() => done("List refreshed")}>Reload list</button>
-          : <button className="memPrimary" type="submit" disabled={busy}>{busy ? "Saving…" : submitLabel}</button>}
+          : <button className="memPrimary" type="submit" disabled={busy || offline || checking}>{busy ? "Saving…" : submitLabel}</button>}
       </div>
     </form>
   </dialog>;
@@ -140,7 +151,7 @@ export function Memories() {
         if (controller.signal.aborted) return;
         if (response.status === 404) {
           setData(undefined);
-          setError("Memory storage is unavailable. Start the backend with the MySQL profile and the memory migration.");
+          setError("Memory storage is unavailable. Check the backend’s MySQL profile and migrations.");
         } else {
           if (!response.ok) throw Error();
           const result: Result = await response.json();
@@ -176,7 +187,7 @@ export function Memories() {
   return <main className="memories wrap">
     <div className="memLine memHeading">
       <h1>Memories</h1>
-      <button className="memPrimary" disabled={!data} onClick={() => setCommand({ kind: "add" })}><Plus size={17}/>Add memory</button>
+      <button className="memPrimary" onClick={() => setCommand({ kind: "add" })}><Plus size={17}/>Add memory</button>
     </div>
     <div className="memLine memTabs" ref={top}>
       <div role="group" aria-label="Memory status">
@@ -232,7 +243,8 @@ export function Memories() {
         <button disabled={page+1>=data.totalPages} onClick={()=>go(page+1)}>Next<ChevronRight size={16}/></button>
       </div>}
     </div>}
-    {command && <MemoryDialog command={command} close={()=>setCommand(undefined)} done={message=>{
+    {command && <MemoryDialog command={command} storageError={error} checking={loading}
+      retry={() => setRefresh(n => n + 1)} close={()=>setCommand(undefined)} done={message=>{
       if (command.kind==="add") { setStatus("ACTIVE"); clearFilters(); }
       setCommand(undefined); setNotice(message); setRefresh(n=>n+1);
     }}/>}

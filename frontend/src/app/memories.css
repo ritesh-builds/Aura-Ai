@@ -70,3 +70,7 @@
   .memories h1 { font-size:30px }
   .memHeading .memPrimary svg { display:none }
 }
+.storageHelp { background:var(--soft); border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.5 }
+.storageHelp button { margin-top:8px; font-weight:600; text-decoration:underline; text-underline-offset:3px }
+.memoryDialog { max-height:90dvh; overflow-y:auto }
+.memoryDialog form { grid-template-columns:minmax(0,1fr) }
