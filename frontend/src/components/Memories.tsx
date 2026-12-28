@@ -184,19 +184,19 @@ export function Memories() {
     top.current?.scrollIntoView({ block: "start" });
   }
 
-  return <main className="memories wrap">
+  return <main className="memories wrap motion-safe:animate-rise">
     <div className="memLine memHeading">
       <h1>Memories</h1>
-      <button className="memPrimary" onClick={() => setCommand({ kind: "add" })}><Plus size={17}/>Add memory</button>
+      <button className="memPrimary motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" onClick={() => setCommand({ kind: "add" })}><Plus size={17}/>Add memory</button>
     </div>
     <div className="memLine memTabs" ref={top}>
       <div role="group" aria-label="Memory status">
         {(["ACTIVE","ARCHIVED"] as const).map(value =>
-          <button key={value} aria-pressed={status === value} onClick={() => {setStatus(value); setPage(0);}}>
-            {pretty(value)}{status === value && data && !loading && <span>{data.totalElements}</span>}
+          <button className="motion-safe:transition-colors motion-safe:duration-200" key={value} aria-pressed={status === value} onClick={() => {setStatus(value); setPage(0);}}>
+            {pretty(value)}{status === value && data && !loading && <span className="motion-safe:animate-pop">{data.totalElements}</span>}
           </button>)}
       </div>
-      <button aria-label="Refresh memories" title="Refresh memories" className="icon" disabled={loading}
+      <button aria-label="Refresh memories" title="Refresh memories" className="icon motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" disabled={loading}
         onClick={() => setRefresh(n=>n+1)}><RefreshCw size={16} className={loading ? "spin" : ""}/></button>
     </div>
     <div className="memFilters">
@@ -212,16 +212,17 @@ export function Memories() {
     </div>
     {error && <p role="alert" className="notice">{error}<button onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
     {!error && !data && <p role="status">Loading memories…</p>}
-    {data && <div aria-busy={loading} className="memResults" inert={loading}>
-      {!data.items.length && <div className="memEmpty">
+    {data && <div aria-busy={loading} className="memResults motion-safe:transition-opacity motion-safe:duration-200" inert={loading}>
+      {!data.items.length && <div className="memEmpty motion-safe:animate-rise">
         <Bookmark size={30} strokeWidth={1.5}/>
         <h2>{query || type ? "No matching memories" : status === "ACTIVE" ? "No saved memories yet" : "No archived memories"}</h2>
         {query || type ? <button onClick={clearFilters}>Clear filters</button> :
           <p>{status === "ACTIVE" ? "Add a fact here or save a suggestion from chat." : "Archived memories will appear here."}</p>}
       </div>}
-      {data.items.map(item=>{
+      {data.items.map((item, idx)=>{
         const Icon = types[item.type];
-        return <article className="memRow" key={item.id}>
+        return <article className="memRow motion-safe:animate-rise motion-safe:transition-colors motion-safe:duration-200"
+          style={{ animationDelay: `${Math.min(idx, 5) * 28}ms` }} key={item.id}>
           <div className="memSymbol"><Icon size={19}/></div>
           <div className="memBody">
             <div className="memMeta"><strong>{pretty(item.type)}</strong><code>{item.key}</code></div>
@@ -248,6 +249,6 @@ export function Memories() {
       if (command.kind==="add") { setStatus("ACTIVE"); clearFilters(); }
       setCommand(undefined); setNotice(message); setRefresh(n=>n+1);
     }}/>}
-    {notice && <div role="status" className="memToast">{notice}</div>}
+    {notice && <div role="status" className="memToast motion-safe:animate-rise">{notice}</div>}
   </main>;
 }

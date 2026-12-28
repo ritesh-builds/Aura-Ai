@@ -6,8 +6,8 @@ import { Bookmark, Check, X } from "lucide-react";
 type Suggestion = { key: string; type: string; content: string; importance: number };
 type Result = { state: "PENDING" | "READY" | "FAILED" | "BUSY"; suggestions: Suggestion[] };
 
-function Fact({ fact, source, dismiss }: {
-  fact: Suggestion; source?: string; dismiss: () => void;
+function Fact({ fact, source, dismiss, index }: {
+  fact: Suggestion; source?: string; dismiss: () => void; index: number;
 }) {
   const [status, setStatus] = useState("");
   const saving = status === "Saving…";
@@ -29,15 +29,16 @@ function Fact({ fact, source, dismiss }: {
     }
   }
 
-  return <div className="memoryFact">
+  return <div className="memoryFact motion-safe:animate-rise-fast [--rise:5px]"
+    style={{ animationDelay: `${Math.min(index, 4) * 45}ms` }}>
     <small>{fact.type.toLowerCase()} · {fact.key}</small>
     <p>{fact.content}</p>
     <div className="memoryActions">
-      {!saved && !conflict && <button disabled={!source || saving} onClick={save}>
+      {!saved && !conflict && <button className="motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" disabled={!source || saving} onClick={save}>
         <Bookmark size={14}/>Save
       </button>}
-      {status && <span role="status">{saved && <Check size={14}/>}{status}</span>}
-      <button onClick={dismiss} disabled={saving}><X size={14}/>{saved ? "Close" : "Dismiss"}</button>
+      {status && <span className={saved ? "motion-safe:animate-pop" : undefined} role="status">{saved && <Check size={14}/>}{status}</span>}
+      <button className="motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" onClick={dismiss} disabled={saving}><X size={14}/>{saved ? "Close" : "Dismiss"}</button>
     </div>
   </div>;
 }
@@ -79,10 +80,10 @@ export function MemorySuggestions({ requestId, source }: { requestId: string; so
 
   if (notice) return <small role="status">{notice}</small>;
   if (!facts.length) return null;
-  return <aside className="suggestions" aria-label="Memory suggestions">
+  return <aside className="suggestions motion-safe:animate-rise-fast" aria-label="Memory suggestions">
     <strong>Remember this?</strong>
     {!source && <small>Saved chat history is required to save memories.</small>}
-    {facts.map(fact => <Fact key={fact.key} fact={fact} source={source}
+    {facts.map((fact, index) => <Fact key={fact.key} index={index} fact={fact} source={source}
       dismiss={() => setFacts(old => old.filter(item => item.key !== fact.key))}/>)}
   </aside>;
 }

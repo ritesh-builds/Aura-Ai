@@ -1,249 +1,380 @@
-/* Shared model picker and conversation settings */
-.menuAnchor { position:relative; min-width:0 }
-.menuAnchor > button { max-width:100%; height:40px; border-radius:12px; font-size:14px; font-weight:540 }
-.modelPicker > button { border:1px solid var(--line); padding:0 13px; background:var(--panel); gap:10px; border-radius:22px }
-.modelPicker > button span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.modelPicker .mark { width:18px; height:18px; flex:none }
-.modelPicker > button[aria-expanded=true] > svg:last-child { transform:rotate(180deg) }
-.modelPicker > button:hover,.modelPicker > button[aria-expanded=true] { border-color:#666 }
-.voice .modelPicker { max-width:85% }
-.menuPanel {
-  position:absolute; z-index:8; top:calc(100% + 9px); left:0; width:min(295px,calc(100vw - 84px));
-  max-height:min(54dvh,450px); padding:7px; overflow:auto; overscroll-behavior:contain;
-  background:#141416; border:1px solid #ffffff21; border-radius:17px;
-  box-shadow:0 16px 45px #000b; text-align:left; font-size:13px;
-}
-.voice .menuPanel { left:50%; transform:translateX(-50%) }
-.menuPanel > strong { display:block; padding:9px 11px; font-size:12px; color:var(--muted); font-weight:550 }
-.menuPanel button { width:100%; gap:12px; justify-content:flex-start; text-align:left; padding:11px; border-radius:10px }
-.menuPanel button:hover,.menuPanel button[aria-pressed=true] { background:#ffffff0c }
-.menuPanel button > span { flex:1; overflow-wrap:anywhere; font-weight:520 }
-.menuPanel small { display:block; margin-top:3px; color:var(--muted); font-size:12px; font-weight:400 }
-.menuPanel .manageModels { margin-top:6px; color:#d7d7dc; border-top:1px solid var(--line); border-radius:0 0 10px 10px }
-.menuPanel p { font-size:12px; color:var(--muted); line-height:1.5; margin:0 11px 10px }
-.chatSettings { flex:none }
-.chatSettings .menuPanel { right:0; left:auto; padding:10px }
-.chatSettings label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:12px 10px; gap:10px; border-top:1px solid var(--line) }
-.chatSettings select { width:100%; padding:9px; background:#212124; color:inherit; border:1px solid var(--line); border-radius:9px; font:inherit }
-.chatSettings input { width:17px; height:17px; accent-color:var(--accent) }
-
-/* The header and composer stay in view. The two columns scroll independently. */
-.app[data-view=chat] { height:100dvh; min-height:0; overflow:hidden }
-.app[data-view=chat] > header { flex:none }
-.chat:not([hidden]) { display:flex; flex:1; min-height:0; min-width:0 }
-.chat button:disabled { opacity:.5; cursor:default }
-.chat :is(.thread,.historyList,.menuPanel,textarea,pre),.voice .menuPanel { scrollbar-width:none }
-.chat :is(.thread,.historyList,.menuPanel,textarea,pre)::-webkit-scrollbar,.voice .menuPanel::-webkit-scrollbar { display:none }
-.chatIcon,.chatSettings > button { height:38px; width:38px; flex:none; color:#b8b8c0; border-radius:11px }
-.chatIcon:hover,.chatSettings > button:is(:hover,[aria-expanded=true]),.tempToggle:hover { color:white; background:#ffffff0e }
-.chat .mobileHistory { display:none }
-.chat > .desktopHistory {
-  --sidebar-width:clamp(238px,20vw,298px);
-  width:var(--sidebar-width); flex:none; min-height:0;
-}
-/* Keep the panel at full width while the thread takes back its space. */
-.chat > .desktopHistory[data-collapsed=true] { margin-left:calc(-1 * var(--sidebar-width)); opacity:0 }
-.historyDrawer { --dialog-offset:-100% 0; --dialog-scale:1; width:min(87vw,330px); height:100dvh; max-height:none; margin:0; border:0; border-radius:0 }
-.historyPanel {
-  position:relative;
-  height:100%; min-height:0; display:flex; flex-direction:column; padding:16px 14px 0;
-  border-right:1px solid #ffffff13; background:#0b0b0d;
-}
-.historyHeading,.historyFoot { display:flex; align-items:center; justify-content:space-between }
-.historyHeading { padding-left:10px; margin-bottom:13px }
-.historyHeading h2 { font:580 17px/1.2 "Inter Variable",sans-serif; letter-spacing:-.035em }
-.newThread,.historySearch { min-height:41px; gap:10px; padding:0 13px; border-radius:12px; font-size:13px }
-.newThread { justify-content:flex-start; background:#202024; border:1px solid #ffffff0b; font-weight:550 }
-.newThread:hover { background:#29292e }
-.historySearch { display:flex; align-items:center; color:var(--muted); margin:7px 0 3px }
-.historySearch:focus-within { box-shadow:inset 0 0 0 1px #666; background:#141416 }
-.historySearch input { flex:1; min-width:0; outline:none; color:var(--fg) }
-.historySearch input::placeholder { color:var(--muted) }
-.historySearch button { width:22px; height:32px }
-.historyList { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:1px 4px 24px }
-.historyList:focus-visible,.thread:focus-visible { outline:1px solid #ffffff55; outline-offset:-2px }
-.historyGroup h3 { margin:20px 9px 7px; color:#94949e; font-size:12px; font-weight:520 }
-.historyRow { display:flex; align-items:center; gap:2px; border-radius:10px; color:#ceced4; font-size:13px }
-.historyRow:hover,.historyRow:focus-within { background:#ffffff09 }
-.historyRow:has([aria-current=true]),.historyRow:has([aria-expanded=true]) { background:#242428; color:#fff }
-.historyRow svg { color:#97979f }
-.historyRow .openChat,.trashedTitle {
-  flex:1; min-width:0; padding:11px 6px 11px 10px; gap:10px; text-align:left; justify-content:flex-start;
-}
-.historyRow .openChat span,.trashedTitle { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.historyRow .rowAction { flex:none; width:32px; height:32px; border-radius:9px; margin-right:3px }
-.historyRow .rowAction:hover,.historyRow .rowAction[aria-expanded=true] { background:#ffffff13 }
-.historyRow .rowAction:hover svg,.historyRow [aria-current=true] svg { color:var(--accent) }
-.historyActions {
-  position:absolute; z-index:12; right:14px; width:min(176px,calc(100% - 28px)); padding:5px;
-  background:#19191c; border:1px solid #ffffff21; border-radius:14px; box-shadow:0 12px 32px #0007;
-  max-height:calc(100% - 8px); overflow:auto;
-}
-.historyActions button,.trashLink {
-  width:100%; justify-content:flex-start; gap:11px; font-size:13px; padding:11px; border-radius:9px;
-}
-.historyActions button:hover,.trashLink:hover { background:#ffffff0c }
-.historyActions .deleteChat { color:#ff9292 }
-.trashLink { color:#c2c2ca; margin-block:6px; flex:none }
-.historyFeedback {
-  display:flex; align-items:center; justify-content:space-between; gap:8px; color:#dadade;
-  padding:8px 6px 8px 10px; background:#1e1e22; border-radius:10px; font-size:12px; line-height:1.5;
-}
-.historyFeedback button { padding:5px }
-.chatActionDialog {
-  width:min(390px,92vw); padding:24px; border:1px solid #ffffff21; border-radius:20px;
-  color:#f6f6f8; background:#151517; box-shadow:0 24px 80px #0008;
-}
-.chatActionDialog h2 { margin-bottom:16px; font-size:19px; letter-spacing:-.025em }
-.chatActionDialog label,.chatActionDialog p { font-size:14px; line-height:1.6; color:#bdbdc6; overflow-wrap:anywhere }
-.chatActionDialog strong { color:white }
-.chatActionDialog input {
-  margin-top:6px; padding:11px 12px; width:100%; border:1px solid #444449; border-radius:11px;
-  background:#0b0b0d; color:white; font-size:16px;
-}
-.chatActionDialog form > div { display:flex; gap:8px; margin-top:22px; justify-content:flex-end; flex-wrap:wrap }
-.chatActionDialog button { padding:10px 16px; font-size:14px; border-radius:24px; background:#2b2b2e }
-.chatActionDialog .confirm { background:var(--accent); color:var(--onAccent) }
-.chatActionDialog .danger { background:#bd383d; color:white }
-@media (prefers-reduced-motion:no-preference) {
-  .historyRow { transition:background-color 160ms, color 160ms }
-  .historyActions,.historyFeedback { --rise:4px; animation:aura-rise 160ms var(--ease-out) }
-}
-.historyList p { color:var(--muted); font-size:13px; padding:0 10px }
-.historyFoot { color:var(--muted); font-size:12px; padding:12px 0 max(12px,env(safe-area-inset-bottom)) 8px; border-top:1px solid #ffffff13 }
-
-/* Conversation */
-.chatMain {
-  --reading:min(calc(100% - 48px),780px);
-  display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; position:relative;
-}
-.chatTop { display:flex; align-items:center; gap:10px; padding:16px clamp(14px,2vw,34px); flex:none }
-.tempToggle { margin-left:auto; color:#c1c1c8; font-size:13px; border-radius:12px; min-height:38px; padding:0 11px; flex:none }
-.tempToggle i { display:flex; background:#49494f; width:30px; padding:3px; border-radius:18px }
-.tempToggle i::before { content:""; width:12px; height:12px; background:#fff; border-radius:50% }
-.tempToggle[aria-checked=true] { color:var(--accent); background:#ffffff0d }
-.tempToggle[aria-checked=true] i { background:var(--accent) }
-.tempToggle[aria-checked=true] i::before { background:#121215; translate:100% 0 }
-@media (min-width:901px) {
-  .chatTop :is(.desktopHistory,.quickNew) { overflow:hidden; white-space:nowrap }
-  .chatTop :is(.desktopHistory,.quickNew)[inert] {
-    width:0; margin-right:-10px; opacity:0; pointer-events:none;
+@layer components {
+  /* Shared model picker and conversation settings */
+  .menuAnchor { position: relative; min-width: 0 }
+  .menuAnchor > button { max-width: 100%; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 540 }
+  .modelPicker > button { border: 1px solid var(--line); padding: 0 13px; background: var(--panel); gap: 10px; border-radius: 22px }
+  .modelPicker > button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .modelPicker .mark { width: 18px; height: 18px; flex: none }
+  .modelPicker > button[aria-expanded=true] > svg:last-child { transform: rotate(180deg) }
+  .modelPicker > button:hover, .modelPicker > button[aria-expanded=true] { border-color: var(--muted) }
+  .voice .modelPicker { max-width: 85% }
+  .menuPanel {
+    position: absolute; z-index: 8; top: calc(100% + 9px); left: 0; width: min(295px, calc(100vw - 84px));
+    max-height: min(54dvh, 450px); padding: 7px; overflow: auto; overscroll-behavior: contain;
+    background: var(--menu-bg); border: 1px solid var(--menu-border); border-radius: 17px;
+    box-shadow: 0 16px 45px #0000002e; text-align: left; font-size: 13px;
   }
-}
-.chatNotice { color:#ebcca5; padding:8px 20px; font-size:13px; text-align:center }
-.thread { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere }
-.thread > article,.thread > section,.composeArea { width:var(--reading); margin-inline:auto }
-.thread > section { display:grid; justify-items:center; align-content:center; min-height:94%; text-align:center }
-.app .thread h1 { max-width:none; font:510 clamp(31px,4vw,46px)/1.13 "Inter Variable",sans-serif; margin:19px 0 0; letter-spacing:-.05em }
-.thread section p { margin:12px 0; color:var(--muted); font-size:14px; line-height:1.55 }
-.chatEmblem { width:68px; height:68px; border-radius:50%; background:radial-gradient(circle,#fff 1px,transparent 1.3px) center / 4px 4px; mask-image:radial-gradient(closest-side,#0002 35%,#fff 90%,transparent) }
-.thread article { margin-block:16px 38px; font-size:16px; line-height:1.68 }
-.thread small,.thread button,.thread [role=status] { color:var(--muted); font-size:13px }
-.thread article > button { margin-top:8px; padding:6px 0; gap:6px }
-.thread article > button:hover { color:white }
-.question { white-space:pre-wrap; margin:0 0 25px auto; background:#1d1d21; padding:12px 19px; border-radius:22px 22px 6px 22px; width:fit-content; max-width:85% }
-.answerText :is(p,ol,ul,pre) { margin:10px 0 15px }
-.answerText :is(ul,ol) { padding-left:24px }
-.answerText li + li { margin-top:5px }
-.answerText h3 { margin:20px 0 6px; font-size:18px; line-height:1.4 }
-.answerText code { font-size:.9em; background:#202026; border-radius:5px; padding:.14em .35em }
-.answerText pre { overflow:auto; background:#101013; border:1px solid var(--line); border-radius:14px; padding:16px }
-.answerText pre code { padding:0; background:none }
-.composeArea { position:relative; padding:8px 0 max(22px,env(safe-area-inset-bottom)) }
-.composeArea > small { display:block; color:var(--muted); text-align:center; margin:9px 0 0; font-size:12px }
-.composeArea form { display:flex; align-items:flex-end; background:#121215; border:1px solid #333338; border-radius:24px; padding:12px; gap:10px }
-.composeArea form:focus-within { border-color:#777; box-shadow:0 0 0 3px #ffffff08 }
-.composeArea textarea { min-width:0; flex:1; padding:7px 7px; min-height:40px; max-height:24dvh; resize:none; field-sizing:content; background:none; border:none; outline:none; color:inherit; font:inherit; font-size:16px; line-height:1.6 }
-.composeArea form button,.jumpLatest { flex:none; width:40px; height:40px; border-radius:50%; background:var(--accent); color:#090909 }
-.jumpLatest { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); width:34px; height:34px; background:#222226; border:1px solid #444; color:white; box-shadow:0 4px 15px #0009 }
+  [data-mode="dark"] .menuPanel { box-shadow: 0 16px 45px #000b }
+  .voice .menuPanel { left: 50%; transform: translateX(-50%) }
+  .menuPanel > strong { display: block; padding: 9px 11px; font-size: 12px; color: var(--muted); font-weight: 550 }
+  .menuPanel button { width: 100%; gap: 12px; justify-content: flex-start; text-align: left; padding: 11px; border-radius: 10px }
+  .menuPanel button:hover, .menuPanel button[aria-pressed=true] { background: var(--hover-bg) }
+  .menuPanel button > span { flex: 1; overflow-wrap: anywhere; font-weight: 520 }
+  .menuPanel small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400 }
+  .menuPanel .manageModels { margin-top: 6px; color: var(--fg); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px }
+  .menuPanel p { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0 11px 10px }
+  .chatSettings { flex: none }
+  .chatSettings .menuPanel { right: 0; left: auto; padding: 10px }
+  .chatSettings label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 10px; gap: 10px; border-top: 1px solid var(--line) }
+  .chatSettings select { width: 100%; padding: 9px; background: var(--soft); color: inherit; border: 1px solid var(--line); border-radius: 9px; font: inherit }
+  .chatSettings input { width: 17px; height: 17px; accent-color: var(--accent) }
 
-/* Memory details and suggestions */
-.thread .usedMemories { margin:12px 0; font-size:13px }
-.usedMemories summary { cursor:pointer; display:flex; gap:7px; align-items:center; width:fit-content; color:var(--muted); padding:6px 0 }
-.usedMemories summary::-webkit-details-marker { display:none }
-.usedMemories[open] summary svg:last-child { transform:rotate(180deg) }
-.usedMemories ul { margin:10px 0; padding:0; list-style:none; background:var(--panel); border:1px solid var(--line); border-radius:14px }
-.usedMemories li { padding:12px 16px }
-.usedMemories li + li { border-top:1px solid var(--line) }
-.usedMemories code { color:var(--muted) }
-.thread .usedMemories p { font-size:14px; margin:4px 0 0 }
-.thread .noMemory { display:block }
-.suggestions { background:var(--panel); border:1px solid var(--line); padding:16px; margin-top:16px; border-radius:16px }
-.suggestions small { display:block; margin-top:8px }
-.memoryFact { border-top:1px solid var(--line); margin-top:12px; padding-top:4px }
-.memoryFact p { margin:6px 0 12px }
-.memoryActions,.memoryActions span { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:13px }
-.thread .memoryActions button { margin:0; text-decoration:none; padding:7px 12px; background:var(--soft); border-radius:9px; color:var(--fg) }
-.thread .memoryActions button:first-of-type:not(:only-of-type) { background:var(--accent); color:var(--onAccent) }
+  /* The header and composer stay in view. The two columns scroll independently. */
+  .app[data-view=chat] { height: 100dvh; min-height: 0; overflow: hidden }
+  .app[data-view=chat] > header { flex: none }
+  .chat:not([hidden]) { display: flex; flex: 1; min-height: 0; min-width: 0 }
+  .chat button:disabled { opacity: .5; cursor: default }
+  .chat :is(.thread, .historyList, .menuPanel, textarea, pre), .voice .menuPanel { scrollbar-width: none }
+  .chat :is(.thread, .historyList, .menuPanel, textarea, pre)::-webkit-scrollbar, .voice .menuPanel::-webkit-scrollbar { display: none }
+  .chatIcon, .chatSettings > button { height: 38px; width: 38px; flex: none; color: var(--muted); border-radius: 11px }
+  .chatIcon:hover, .chatSettings > button:is(:hover, [aria-expanded=true]), .tempToggle:hover { color: var(--fg); background: var(--hover-bg) }
+  .chat .mobileHistory { display: none }
+  .chat > .desktopHistory {
+    --sidebar-width: clamp(238px, 20vw, 298px);
+    width: var(--sidebar-width); flex: none; min-height: 0;
+  }
+  /* Keep the panel at full width while the thread takes back its space. */
+  .chat > .desktopHistory[data-collapsed=true] { margin-left: calc(-1 * var(--sidebar-width)); opacity: 0 }
+  .historyDrawer { --dialog-offset: -100% 0; --dialog-scale: 1; width: min(87vw, 330px); height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0 }
+  .historyPanel {
+    position: relative;
+    height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 16px 14px 0;
+    border-right: 1px solid var(--line); background: var(--sidebar-bg);
+  }
+  .historyHeading, .historyFoot { display: flex; align-items: center; justify-content: space-between }
+  .historyHeading { padding-left: 10px; margin-bottom: 13px }
+  .historyHeading h2 { font: 580 17px/1.2 "Inter Variable", sans-serif; letter-spacing: -.035em }
+  .newThread, .historySearch { min-height: 41px; gap: 10px; padding: 0 13px; border-radius: 12px; font-size: 13px }
+  .newThread { justify-content: flex-start; background: var(--surface-2); border: 1px solid var(--line); font-weight: 550 }
+  .newThread:hover { background: var(--active-bg) }
+  .historySearch { display: flex; align-items: center; color: var(--muted); margin: 7px 0 3px }
+  .historySearch:focus-within { box-shadow: inset 0 0 0 1px var(--muted); background: var(--surface-1) }
+  .historySearch input { flex: 1; min-width: 0; outline: none; color: var(--fg) }
+  .historySearch input::placeholder { color: var(--muted) }
+  .historySearch button { width: 22px; height: 32px }
+  .historyList { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 1px 4px 24px }
+  .historyList:focus-visible, .thread:focus-visible { outline: 1px solid var(--muted); outline-offset: -2px }
+  .historyGroup h3 { margin: 20px 9px 7px; color: var(--muted); font-size: 12px; font-weight: 520 }
+  .historyRow { display: flex; align-items: center; gap: 2px; border-radius: 10px; color: var(--fg); opacity: .88; font-size: 13px }
+  .historyRow:hover, .historyRow:focus-within { background: var(--hover-bg); opacity: 1 }
+  .historyRow:has([aria-current=true]), .historyRow:has([aria-expanded=true]) { background: var(--active-bg); color: var(--fg); opacity: 1 }
+  .historyRow svg { color: var(--muted) }
+  .historyRow .openChat, .trashedTitle {
+    flex: 1; min-width: 0; padding: 11px 6px 11px 10px; gap: 10px; text-align: left; justify-content: flex-start;
+  }
+  .historyRow .openChat span, .trashedTitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  .historyRow .rowAction { flex: none; width: 32px; height: 32px; border-radius: 9px; margin-right: 3px }
+  .historyRow .rowAction:hover, .historyRow .rowAction[aria-expanded=true] { background: var(--hover-bg) }
+  .historyRow .rowAction:hover svg, .historyRow [aria-current=true] svg { color: var(--accent) }
+  .historyActions {
+    position: absolute; z-index: 12; right: 14px; width: min(176px, calc(100% - 28px)); padding: 5px;
+    background: var(--menu-bg); border: 1px solid var(--menu-border); border-radius: 14px; box-shadow: 0 12px 32px #0000002e;
+    max-height: calc(100% - 8px); overflow: auto;
+  }
+  [data-mode="dark"] .historyActions { box-shadow: 0 12px 32px #0007 }
+  .historyActions button, .trashLink {
+    width: 100%; justify-content: flex-start; gap: 11px; font-size: 13px; padding: 11px; border-radius: 9px;
+  }
+  .historyActions button:hover, .trashLink:hover { background: var(--hover-bg) }
+  .historyActions .deleteChat { color: var(--danger-fg) }
+  .trashLink { color: var(--muted); margin-block: 6px; flex: none }
+  .trashLink:hover { color: var(--fg) }
+  .historyFeedback {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fg);
+    padding: 8px 6px 8px 10px; background: var(--surface-2); border-radius: 10px; font-size: 12px; line-height: 1.5;
+  }
+  .historyFeedback button { padding: 5px }
+  .chatActionDialog {
+    width: min(390px, 92vw); padding: 24px; border: 1px solid var(--menu-border); border-radius: 20px;
+    color: var(--fg); background: var(--panel); box-shadow: 0 24px 80px #00000038;
+  }
+  [data-mode="dark"] .chatActionDialog { box-shadow: 0 24px 80px #0008 }
+  .chatActionDialog h2 { margin-bottom: 16px; font-size: 19px; letter-spacing: -.025em }
+  .chatActionDialog label, .chatActionDialog p { font-size: 14px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere }
+  .chatActionDialog strong { color: var(--fg) }
+  .chatActionDialog input {
+    margin-top: 6px; padding: 11px 12px; width: 100%; border: 1px solid var(--line); border-radius: 11px;
+    background: var(--bg); color: var(--fg); font-size: 16px;
+  }
+  .chatActionDialog form > div { display: flex; gap: 8px; margin-top: 22px; justify-content: flex-end; flex-wrap: wrap }
+  .chatActionDialog button { padding: 10px 16px; font-size: 14px; border-radius: 24px; background: var(--soft); color: var(--fg) }
+  .chatActionDialog .confirm { background: var(--accent); color: var(--onAccent) }
+  .chatActionDialog .danger { background: #bd383d; color: white }
+  .historyList p { color: var(--muted); font-size: 13px; padding: 0 10px }
+  .historyFoot { color: var(--muted); font-size: 12px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)) 8px; border-top: 1px solid var(--line) }
 
-@media(max-width:900px) {
-  .chat .mobileHistory { display:inline-flex }
-  .chat .desktopHistory { display:none }
-  .chatTop { gap:5px; padding:12px 14px }
-  .chatMain { --reading:calc(100% - 36px) }
-  .tempToggle { font-size:12px }
+  /* Conversation */
+  .chatMain {
+    --reading: min(calc(100% - 48px), 780px);
+    display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; position: relative;
+  }
+  .chatTop { display: flex; align-items: center; gap: 10px; padding: 16px clamp(14px, 2vw, 34px); flex: none }
+  .tempToggle { margin-left: auto; color: var(--muted); font-size: 13px; border-radius: 12px; min-height: 38px; padding: 0 11px; flex: none }
+  .tempToggle i { display: flex; background: var(--line); width: 30px; padding: 3px; border-radius: 18px }
+  .tempToggle i::before { content: ""; width: 12px; height: 12px; background: var(--panel); border-radius: 50% }
+  [data-mode="dark"] .tempToggle i { background: #49494f }
+  [data-mode="dark"] .tempToggle i::before { background: #fff }
+  .tempToggle[aria-checked=true] { color: var(--accent); background: var(--hover-bg) }
+  .tempToggle[aria-checked=true] i { background: var(--accent) }
+  .tempToggle[aria-checked=true] i::before { background: var(--onAccent); translate: 100% 0 }
+  @media (min-width:901px) {
+    .chatTop :is(.desktopHistory, .quickNew) { overflow: hidden; white-space: nowrap }
+    .chatTop :is(.desktopHistory, .quickNew)[inert] {
+      width: 0; margin-right: -10px; opacity: 0; pointer-events: none;
+    }
+  }
+  .chatNotice { color: var(--notice-fg); padding: 8px 20px; font-size: 13px; text-align: center }
+  .thread { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere }
+  .threadInner { min-height: 100%; display: flex; flex-direction: column }
+  .threadInner > article, .threadInner > section, .composeArea { width: var(--reading); margin-inline: auto }
+  .threadInner > section { flex: 1; display: grid; justify-items: center; align-content: center; text-align: center }
+  .app .thread h1 { max-width: none; font: 510 clamp(31px, 4vw, 46px)/1.13 "Inter Variable", sans-serif; margin: 19px 0 0; letter-spacing: -.05em }
+  .thread section p { margin: 12px 0; color: var(--muted); font-size: 14px; line-height: 1.55 }
+  .chatEmblem { position: relative; width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(circle, var(--fg) 1px, transparent 1.3px) center / 4px 4px; mask-image: radial-gradient(closest-side, #0002 35%, #fff 90%, transparent) }
+  .thread article { margin-block: 16px 38px; font-size: 16px; line-height: 1.68 }
+  .thread small, .thread button, .thread [role=status] { color: var(--muted); font-size: 13px }
+  .thread article > button { margin-top: 8px; padding: 6px 0; gap: 6px }
+  .thread article > button:hover { color: var(--fg) }
+  .auraThinking { display: flex; align-items: center; gap: 14px; margin: 10px 0 18px }
+  .auraOrbBadge { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); border: 1px solid var(--line); color: var(--fg); flex: none }
+  .auraRing { position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none }
+  .auraLogoAnim { display: block }
+  .auraBar1, .auraBar2 { transform-box: fill-box; transform-origin: center }
+  .questionRow { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; margin-bottom: 25px }
+  .questionActions { display: flex; align-items: center; gap: 2px; margin-top: 8px; flex: none }
+  .questionAction { flex: none; width: 28px; height: 28px; border-radius: 8px; color: var(--muted) }
+  .questionAction:hover { color: var(--fg); background: var(--hover-bg) }
+  @media (hover: none) { .questionActions { opacity: 1 !important } }
+  .question { white-space: pre-wrap; margin: 0; background: var(--bubble-bg); padding: 12px 19px; border-radius: 22px 22px 6px 22px; width: fit-content; max-width: 85%; transform-origin: bottom right }
+  .inlineEdit { display: grid; gap: 10px; margin-bottom: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px }
+  .inlineEdit textarea { width: 100%; resize: vertical; background: none; border: none; outline: none; font: inherit; font-size: 15px; line-height: 1.55; color: var(--fg) }
+  .inlineEdit > div { display: flex; justify-content: flex-end; gap: 8px }
+  .inlineEdit button { padding: 7px 14px; border-radius: 18px; font-size: 13px; background: var(--soft); color: var(--fg) }
+  .inlineEdit .confirm { background: var(--accent); color: var(--onAccent) }
+
+  .starterChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 20px; max-width: 620px }
+  .starterChip { padding: 9px 14px; border-radius: 999px; font-size: 13px; background: var(--panel); border: 1px solid var(--line); color: var(--fg) }
+  .starterChip:hover { border-color: var(--accent); background: var(--soft) }
+
+  .answerText :is(p, ol, ul, pre, blockquote, .tableWrap, .codeBlock, .mermaidCard) { margin: 10px 0 15px }
+  .answerText :is(ul, ol) { padding-left: 24px }
+  .answerText ul { list-style: disc }
+  .answerText ol { list-style: decimal }
+  .answerText li + li { margin-top: 5px }
+  .answerText h3 { margin: 20px 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600 }
+  .answerText code { font-size: .9em; background: var(--code-bg); border-radius: 5px; padding: .14em .35em }
+  .answerText pre { overflow: auto; background: var(--pre-bg); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 0 }
+  .answerText pre code { padding: 0; background: none }
+  .answerText a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
+  .answerText blockquote { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; color: var(--muted) }
+  .answerText hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0 }
+  .tableWrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel) }
+  .tableWrap table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left }
+  .tableWrap th, .tableWrap td { padding: 10px 14px; border-bottom: 1px solid var(--line) }
+  .tableWrap th { background: var(--soft); font-weight: 600 }
+  .tableWrap tr:last-child td { border-bottom: 0 }
+
+  .codeBlock, .mermaidCard { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--pre-bg) }
+  .codeBlock .answerText pre, .codeBlock pre, .mermaidCard pre { border: 0; border-radius: 0; margin: 0 }
+  .codeHead, .mermaidHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 13px; background: var(--soft); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted) }
+  .codeHead button, .mermaidHead button { padding: 4px 8px; border-radius: 7px; font-size: 12px; color: var(--muted) }
+  .codeHead button:hover, .mermaidHead button:hover { color: var(--fg); background: var(--hover-bg) }
+  .mermaidTitle { display: inline-flex; align-items: center; gap: 6px; font-weight: 560; color: var(--fg) }
+  .mermaidTools { display: flex; align-items: center; gap: 2px; flex-wrap: wrap }
+  .mermaidStage { overflow: auto; padding: 18px; background: var(--panel); display: grid; place-items: center; min-height: 120px }
+  .mermaidCanvas svg { max-width: 100%; height: auto; display: block }
+  .mermaidSkeleton { padding: 28px 16px; display: grid; justify-items: center; gap: 14px; background: var(--panel) }
+  .mermaidNodes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center }
+  .mermaidConnector { width: 24px; height: 2px; background: var(--line) }
+  .mermaidShimmer { background: linear-gradient(90deg, var(--soft) 25%, var(--line) 50%, var(--soft) 75%); background-size: 200% 100% }
+  .diagramModal { width: min(1040px, 94vw); max-height: 90dvh; display: flex; flex-direction: column; overflow: hidden }
+  .diagramModalBody { flex: 1; overflow: auto; padding: 24px; display: grid; place-items: center; background: var(--panel) }
+  .msgActions { display: flex; align-items: center; gap: 6px; margin-top: 8px }
+  .msgActions button { padding: 5px 9px; border-radius: 8px; font-size: 12px; color: var(--muted) }
+  .msgActions button:hover { color: var(--fg); background: var(--hover-bg) }
+  .streamCursor { display: inline-block; width: 7px; height: 15px; border-radius: 2px; background: var(--accent); vertical-align: -2px; margin-left: 3px }
+
+  /* Interactive study / task checklist card */
+  .checklistCard { margin: 14px 0 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 18px 20px; box-shadow: 0 4px 18px #00000010 }
+  [data-mode="dark"] .checklistCard { box-shadow: 0 4px 20px #0005 }
+  .checklistHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px }
+  .checklistHead strong { font-size: 14px; font-weight: 620; color: var(--fg) }
+  .checklistCount { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+  .checklistBar { height: 0; opacity: 0; border-radius: 99px; background: var(--soft); overflow: hidden; margin-bottom: 0; transition: height 220ms var(--ease-out), opacity 220ms var(--ease-out), margin-bottom 220ms var(--ease-out) }
+  .checklistBar.isVisible { height: 3px; opacity: 1; margin-bottom: 10px }
+  .checklistBar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 280ms var(--ease-out) }
+  .checklistList { display: flex; flex-direction: column; gap: 2px }
+  .checklistRow { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 8px 6px; border-radius: 10px; text-align: left; font-size: 14px; line-height: 1.45; color: var(--fg) }
+  .checklistRow:hover { background: var(--hover-bg) }
+  .checkCircle { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; color: var(--onAccent); background: transparent }
+  .checklistRow.isChecked .checkCircle { background: var(--accent); border-color: var(--accent) }
+  .checkText { flex: 1; min-width: 0; overflow-wrap: anywhere; transition: color 180ms, opacity 180ms }
+  .checklistRow.isChecked .checkText { color: var(--muted); text-decoration: line-through; opacity: .78 }
+  .checkTag { flex: none; font-size: 12px; color: var(--muted); margin-left: auto; white-space: nowrap }
+  .listWrap { position: relative }
+  .listConvertBtn { position: absolute; top: -4px; right: 0; padding: 4px 9px; border-radius: 999px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--muted) }
+  .listConvertBtn:hover { color: var(--fg); border-color: var(--muted) }
+  .composeArea { position: relative; padding: 8px 0 max(22px, env(safe-area-inset-bottom)) }
+  .composeArea > small { display: block; color: var(--muted); text-align: center; margin: 9px 0 0; font-size: 12px }
+  .composeBox {
+    display: flex; flex-direction: column; gap: 10px;
+    background: color-mix(in srgb, var(--composer-bg) 88%, transparent);
+    backdrop-filter: blur(18px);
+    border: 1px solid color-mix(in srgb, var(--fg) 11%, var(--composer-border));
+    border-radius: 26px; padding: 14px 14px 11px;
+    box-shadow: 0 12px 34px #00000018, inset 0 1px 0 #ffffff22;
+  }
+  [data-mode="dark"] .composeBox {
+    box-shadow: 0 16px 42px #00000066, inset 0 1px 0 #ffffff0d;
+  }
+  .composeBox:focus-within {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--accent) 52%, var(--composer-border));
+    box-shadow: 0 18px 46px #00000024, 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), inset 0 1px 0 #ffffff22;
+  }
+  [data-mode="dark"] .composeBox:focus-within {
+    box-shadow: 0 20px 50px #00000080, 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), inset 0 1px 0 #ffffff12;
+  }
+  .composeArea textarea { min-width: 0; width: 100%; padding: 2px 6px; min-height: 28px; max-height: 24dvh; resize: none; field-sizing: content; background: none; border: none; outline: none; color: inherit; font: inherit; font-size: 15.5px; line-height: 1.55 }
+  .composeBar { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+  .composePills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0 }
+  .composePill { height: 30px; padding: 0 11px; gap: 6px; border-radius: 999px; font-size: 12px; font-weight: 530; color: var(--muted); background: var(--soft); border: 1px solid transparent }
+  .composePill:hover:enabled { color: var(--fg); border-color: var(--line); background: var(--active-bg) }
+  .composePill[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 34%, transparent) }
+  .composeRight { display: flex; align-items: center; gap: 10px; flex: none }
+  .composeHint { font-size: 11px; color: var(--muted); opacity: .78; white-space: nowrap }
+  .composeAction, .jumpLatest { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--onAccent) }
+  .sendBtn:enabled { box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 34%, transparent) }
+  .sendBtn:disabled { background: var(--soft); color: var(--muted); box-shadow: none }
+  .stopBtn { background: var(--fg); color: var(--bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 14%, transparent) }
+  .jumpLatest { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); width: 34px; height: 34px; background: var(--panel); border: 1px solid var(--line); color: var(--fg); box-shadow: 0 4px 15px #00000024 }
+  [data-mode="dark"] .jumpLatest { box-shadow: 0 4px 15px #0009 }
+  .jumpLatest:hover { transform: translateX(-50%) translateY(-2px); background: var(--soft); border-color: var(--muted) }
+
+  /* Memory details and suggestions */
+  .thread .usedMemories { margin: 12px 0; font-size: 13px }
+  .usedMemories summary { cursor: pointer; display: flex; gap: 7px; align-items: center; width: fit-content; color: var(--muted); padding: 6px 0 }
+  .usedMemories summary::-webkit-details-marker { display: none }
+  .usedMemories[open] summary svg:last-child { transform: rotate(180deg) }
+  .usedMemories ul { margin: 10px 0; padding: 0; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 14px }
+  .usedMemories li { padding: 12px 16px }
+  .usedMemories li + li { border-top: 1px solid var(--line) }
+  .usedMemories code { color: var(--muted) }
+  .thread .usedMemories p { font-size: 14px; margin: 4px 0 0 }
+  .thread .noMemory { display: block }
+  .suggestions { background: var(--panel); border: 1px solid var(--line); padding: 16px; margin-top: 16px; border-radius: 16px }
+  .suggestions small { display: block; margin-top: 8px }
+  .memoryFact { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px }
+  .memoryFact p { margin: 6px 0 12px }
+  .memoryActions, .memoryActions span { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 13px }
+  .thread .memoryActions button { margin: 0; text-decoration: none; padding: 7px 12px; background: var(--soft); border-radius: 9px; color: var(--fg) }
+  .thread .memoryActions button:first-of-type:not(:only-of-type) { background: var(--accent); color: var(--onAccent) }
+
+  @media(max-width:900px) {
+    .chat .mobileHistory { display: inline-flex }
+    .chat .desktopHistory { display: none }
+    .chatTop { gap: 5px; padding: 12px 14px }
+    .chatMain { --reading: calc(100% - 36px) }
+    .tempToggle { font-size: 12px }
+  }
+  @media(max-width:600px) {
+    .chatTop { gap: 2px; padding: 10px 9px }
+    .chatTop .modelPicker > button { font-size: 13px; padding: 0 10px; gap: 6px; height: 36px }
+    .chatTop .modelPicker > button .mark { display: none }
+    .chatTop .menuPanel { width: min(285px, calc(100vw - 64px)) }
+    .tempToggle { padding: 0 7px; gap: 6px }
+    .tempToggle > svg { display: none }
+    .tempToggle i { width: 26px }
+    .tempToggle i::before { width: 10px; height: 10px }
+    .chatIcon, .chatSettings > button { width: 35px; height: 38px }
+    .thread article { font-size: 15px; margin-block: 12px 25px }
+    .question { padding: 10px 15px; margin-bottom: 18px }
+    .composeArea { padding-bottom: max(12px, env(safe-area-inset-bottom)) }
+    .composeBox { padding: 11px 11px 9px; border-radius: 22px; gap: 8px }
+    .composePill { height: 28px; padding: 0 9px; font-size: 11.5px }
+    .composeHint { display: none }
+  }
+  @media(max-width:430px) {
+    .tempToggle { font-size: 11px; padding: 0 4px }
+    .chat .quickNew { display: none }
+  }
+  @media(max-width:350px) {
+    .tempToggle > svg { display: block }
+    .tempToggle span { display: none }
+  }
+  .composeArea > small button { margin-left: 10px; color: var(--fg); text-decoration: underline; text-underline-offset: 3px }
+  .historyFoot span { line-height: 1.5 }
 }
-@media(max-width:600px) {
-  .chatTop { gap:2px; padding:10px 9px }
-  .chatTop .modelPicker > button { font-size:13px; padding:0 10px; gap:6px; height:36px }
-  .chatTop .modelPicker > button .mark { display:none }
-  .chatTop .menuPanel { width:min(285px,calc(100vw - 64px)) }
-  .tempToggle { padding:0 7px; gap:6px }
-  .tempToggle > svg { display:none }
-  .tempToggle i { width:26px }
-  .tempToggle i::before { width:10px; height:10px }
-  .chatIcon,.chatSettings > button { width:35px; height:38px }
-  .thread article { font-size:15px; margin-block:12px 25px }
-  .question { padding:10px 15px; margin-bottom:18px }
-  .composeArea { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
-  .composeArea form { padding:8px; border-radius:21px }
-}
-@media(max-width:430px) {
-  .tempToggle { font-size:11px; padding:0 4px }
-  .chat .quickNew { display:none }
-}
-@media(max-width:350px) {
-  .tempToggle > svg { display:block }
-  .tempToggle span { display:none }
-}
-.composeArea > small button { margin-left:10px; color:var(--fg); text-decoration:underline; text-underline-offset:3px }
-.historyFoot span { line-height:1.5 }
 
 @media (prefers-reduced-motion: no-preference) {
   .chat > .desktopHistory {
-    transition: margin-left 260ms var(--ease-slide), opacity 190ms ease;
+    transition: margin-left 300ms var(--ease-slide), opacity 240ms var(--ease-out);
   }
-  .chatTop :is(.desktopHistory,.quickNew) {
-    transition: width 260ms var(--ease-slide), margin-right 260ms var(--ease-slide),
-                opacity 180ms ease, background-color .2s, color .2s, scale .16s var(--ease-out);
+  .chatTop :is(.desktopHistory, .quickNew) {
+    transition: width 300ms var(--ease-slide), margin-right 300ms var(--ease-slide),
+                opacity 220ms var(--ease-out), background-color .22s, color .22s, scale .16s var(--ease-out);
   }
   .menuPanel {
-    transform-origin:top left;
-    transition-property:opacity, translate, scale, display;
-    transition-duration:150ms, 190ms, 190ms, 190ms;
-    transition-timing-function:var(--ease-out);
-    transition-behavior:allow-discrete;
+    transform-origin: top left;
+    transition-property: opacity, translate, scale, display;
+    transition-duration: 180ms, 240ms, 240ms, 240ms;
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
   }
-  .voice .menuPanel { transform-origin:top center }
-  .chatSettings .menuPanel { transform-origin:top right }
-  .menuPanel[hidden] { opacity:0; translate:0 -5px; scale:.98; pointer-events:none }
+  .voice .menuPanel { transform-origin: top center }
+  .chatSettings .menuPanel { transform-origin: top right }
+  .menuPanel[hidden] { opacity: 0; translate: 0 -6px; scale: .975; pointer-events: none }
   @starting-style {
-    .menuPanel:not([hidden]) { opacity:0; translate:0 -5px; scale:.98 }
+    .menuPanel:not([hidden]) { opacity: 0; translate: 0 -6px; scale: .975 }
   }
   .modelPicker > button > svg:last-child, .usedMemories summary svg:last-child {
-    transition:transform 190ms var(--ease-out);
+    transition: transform 220ms var(--ease-out);
   }
   .tempToggle i, .tempToggle i::before {
-    transition:translate 190ms var(--ease-slide), background-color 170ms ease;
+    transition: translate 220ms var(--ease-slide), background-color 200ms var(--ease-out);
   }
-  .historySearch, .composeArea form {
-    transition:border-color 170ms, box-shadow 170ms, background-color 170ms;
+  .usedMemories {
+    interpolate-size: allow-keywords;
   }
-  .thread article[data-entering] > .question,
-  .thread article[data-entering] > .answerText,
-  .thread > section, .suggestions, .chatNotice, .jumpLatest, .usedMemories[open] ul {
-    animation:aura-rise 210ms var(--ease-out);
+  .usedMemories::details-content {
+    opacity: 0;
+    block-size: 0;
+    overflow: clip;
+    transition: content-visibility 260ms allow-discrete, opacity 220ms var(--ease-out), block-size 260ms var(--ease-out);
   }
-  .thread article[data-entering] > .answerText { --rise:4px }
-  .composeArea form button > svg { animation:aura-pop 160ms var(--ease-out) }
+  .usedMemories[open]::details-content {
+    opacity: 1;
+    block-size: auto;
+  }
+  .auraRing { animation: aura-ring-spin 1.05s linear infinite }
+  .auraThinking .auraBar1, .brand[data-busy="true"] .auraBar1 { animation: aura-logo-beat 1.2s ease-in-out infinite }
+  .auraThinking .auraBar2, .brand[data-busy="true"] .auraBar2 { animation: aura-logo-beat 1.2s ease-in-out infinite 220ms }
+  .mermaidShimmer { animation: aura-shimmer 1.4s linear infinite }
+  .streamCursor { animation: aura-cursor 900ms steps(2, start) infinite }
+}
+
+@keyframes aura-ring-spin {
+  to { transform: rotate(360deg) }
+}
+@keyframes aura-logo-beat {
+  0%, 100% { opacity: .45; transform: scale(.93) }
+  50% { opacity: 1; transform: scale(1.04) }
+}
+@keyframes aura-shimmer {
+  from { background-position: 200% 0 }
+  to { background-position: -200% 0 }
+}
+@keyframes aura-cursor {
+  0%, 49% { opacity: 1 }
+  50%, 100% { opacity: 0 }
 }

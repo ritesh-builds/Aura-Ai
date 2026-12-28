@@ -14,6 +14,30 @@
   pointer-events: none;
 }
 
+.visual::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 66%);
+  opacity: 0;
+  scale: .92;
+  transition: opacity 420ms var(--ease-out), scale 420ms var(--ease-out);
+}
+
+:global([data-mode="light"]) .visual::before {
+  mix-blend-mode: normal;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 12%, transparent), transparent 68%);
+}
+
+.stage[data-active="true"] .visual::before {
+  opacity: 1;
+  scale: 1;
+}
+
 .visual canvas {
   position: absolute;
   inset: 0;
@@ -48,7 +72,7 @@
   margin: 9px auto 0;
   font-size: 14px;
   line-height: 1.5;
-  color: #aaaab2;
+  color: var(--muted);
   max-width: 46ch;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -70,9 +94,9 @@
   font-size: 14px;
   font-weight: 550;
   gap: 9px;
-  background: #141416;
-  border: 1px solid #ffffff24;
-  color: #efeff1;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--fg);
 }
 
 .controls button:first-child {
@@ -81,14 +105,8 @@
   color: var(--onAccent);
 }
 
-.controls button:hover { border-color: #ffffff70 }
-.controls button:first-child:hover { box-shadow: 0 0 22px #ffffff28 }
-@keyframes reveal {
-  from { opacity: 0; translate: 0 4px }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .title, .detail, .level > * { animation: reveal 190ms var(--ease-out) }
-}
+.controls button:hover { border-color: var(--muted) }
+.controls button:first-child:hover { box-shadow: 0 4px 24px color-mix(in srgb, var(--accent) 28%, transparent) }
 
 @media (max-width: 800px) {
   .visual { width: min(100%, clamp(230px, calc(100svh - 410px), 520px)) }

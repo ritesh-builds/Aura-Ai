@@ -1,12 +1,19 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bookmark, ChevronDown, CircleDashed, PanelLeft, Plus, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CircleDashed, Copy, GitBranch, ListChecks, PanelLeft, Pencil, Plus, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
 import { ChatHistory, type StorageState } from "./ChatHistory";
 import { ModelPicker, MenuPanel, type ModelSelection } from "./ModelPicker";
 import { ChatAnswer } from "./ChatAnswer";
 import { changeChat, type ChatSummary, type HistoryAction, groupPending, historyUrl, mergeTurns, pendingSummaries, restoreTurns, stageTurn, syncHistory,
   languages, languageOrDefault, type ResponseLanguage, type PendingTurn } from "./chatHistoryStore";
 import { MemorySuggestions } from "./MemorySuggestions";
+
+const starterPrompts = [
+  "Draw a flowchart diagram of how RAG works",
+  "Compare SQL vs NoSQL databases in a table",
+  "Explain async/await with a clean code example",
+  "Create a Unit 3 preparation checklist with Lec and Notes tags in a ```checklist block",
+];
 
 type Fact = { key:string; content:string };
 type Turn = {
@@ -63,8 +70,8 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
   } finally { await reader.cancel().catch(()=>{}); }
 }
 
-export function Chat({ visible, modelError, retryModels, ...selection }: ModelSelection & {
-  visible: boolean; modelError: string; retryModels: () => void;
+export function Chat({ visible, modelError, retryModels, onBusyChange, ...selection }: ModelSelection & {
+  visible: boolean; modelError: string; retryModels: () => void; onBusyChange?: (busy: boolean) => void;
 }) {
   const model = selection.model?.name;
   const [extraction, setExtraction] = useState("");
@@ -73,6 +80,7 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
   const [language, setLanguage] = useState<ResponseLanguage>("DEFAULT");
   const previousSession = useRef<Session | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [threadKey, setThreadKey] = useState(0);
   const [enteringId, setEnteringId] = useState<string>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,7 +109,12 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
   const collapseButton = useRef<HTMLButtonElement>(null);
   const wasCollapsed = useRef(false);
   const [away, setAway] = useState(false);
+  const [copiedTurn, setCopiedTurn] = useState<number | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState<number | null>(null);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const thread = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const follow = useRef(true);
   const [mobile, setMobile] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -119,6 +132,11 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
     setUseMemory(localStorage.getItem("aura.useMemory") !== "off");
     return () => { if (active.current) cancel(active.current); };
   }, []);
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   const refresh = useCallback(() => {
     if (active.current) return;
@@ -193,10 +211,12 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
     return () => desktop.removeEventListener("change", close);
   }, [visible]);
 
-  const scrollToLatest = useCallback(() => {
+  const scrollToLatest = useCallback((smooth = false) => {
     follow.current = true;
     setAway(false);
-    if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+    if (!thread.current) return;
+    if (smooth) thread.current.scrollTo({ top: thread.current.scrollHeight, behavior: "smooth" });
+    else thread.current.scrollTop = thread.current.scrollHeight;
   }, []);
 
   useEffect(() => {
@@ -207,6 +227,8 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
     drawer.current?.close();
     setCurrent(session.current);
     setEnteringId(undefined);
+    setEditingIndex(null);
+    setThreadKey(k => k + 1);
     setTurns(session.turns);
     setDraft(session.draft);
     setLanguage(session.language ?? "DEFAULT");
@@ -260,8 +282,9 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
     } finally { setBusy(false); }
   }, [busy, groups, show]);
 
-  async function send(question = draft.trim(), previous = turns) {
+  async function send(question = draft.trim(), previous = turns, replaceLast = false) {
     if (!model || !question || active.current || busy || checking || conflict) return;
+    setEditingIndex(null);
     const job: Job = {
       id: crypto.randomUUID(), controller: new AbortController(),
       extraction: !canSave || unavailable ? "off" : extraction,
@@ -301,7 +324,7 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
             turn: { question, answer: turn.answer, model },
             conversationLanguage: completion.conversationLanguage,
             revision: current?.revision ?? -1,
-            replace: false,
+            replace: replaceLast,
           });
           const batch = [...(changes ?? []), write];
           const result = storage === "ready"
@@ -371,6 +394,53 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
     }
   }, [busy, current, pendingIds, refresh, storage]);
 
+  async function copyAnswer(index: number, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedTurn(index);
+      window.setTimeout(() => setCopiedTurn(curr => curr === index ? null : curr), 1800);
+    } catch {
+      setCopiedTurn(null);
+    }
+  }
+
+  function insertPromptPrefix(prefix: string) {
+    setDraft(currentDraft => {
+      const trimmed = currentDraft.trimStart();
+      if (trimmed.toLowerCase().startsWith(prefix.toLowerCase())) return currentDraft;
+      return trimmed ? `${prefix}${trimmed}` : prefix;
+    });
+    window.requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
+  }
+
+  async function copyPrompt(index: number, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPrompt(index);
+      window.setTimeout(() => setCopiedPrompt(curr => curr === index ? null : curr), 1800);
+    } catch {
+      setCopiedPrompt(null);
+    }
+  }
+
+  function startEdit(index: number, text: string) {
+    const turn = turns[index];
+    const canEditInPlace = index === turns.length - 1 && (temporary || !!turn?.error);
+    if (canEditInPlace) {
+      setEditingIndex(index);
+      setEditDraft(text);
+    } else {
+      setDraft(text);
+      composerRef.current?.focus();
+    }
+  }
+
   // Keep the history tree stable while tokens stream or the draft changes.
   const sidebar = useMemo(() => <ChatHistory collapseButton={collapseButton}
     saved={listed} local={local} selected={current?.id} pendingIds={pendingIds} manage={manage}
@@ -398,13 +468,13 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
     </dialog>
     <div className="chatMain">
       <div className="chatTop">
-        <button className="chatIcon mobileHistory" aria-label="Show chat history"
+        <button className="chatIcon mobileHistory motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" aria-label="Show chat history"
           onClick={() => drawer.current?.showModal()}><PanelLeft size={19}/></button>
-        {!mobile && <button className="chatIcon desktopHistory" aria-label="Show chat history"
+        {!mobile && <button className="chatIcon desktopHistory motion-safe:active:scale-95" aria-label="Show chat history"
           ref={expandButton} inert={!collapsed}
           onClick={() => setCollapsed(false)}><PanelLeft size={19}/></button>}
         <ModelPicker {...selection}/>
-        <button className="tempToggle" role="switch" aria-checked={temporary} disabled={busy}
+        <button className="tempToggle motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" role="switch" aria-checked={temporary} disabled={busy}
           title={temporary ? "Leave temporary chat and return to your previous conversation" : "Start a fresh chat without saved history or memory"}
           aria-label="Temporary chat" onClick={toggleTemporary}>
           <CircleDashed size={17}/><span>Temporary chat</span><i aria-hidden="true"/>
@@ -442,51 +512,135 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
             </label>
           </>}
         </MenuPanel>
-        <button className="chatIcon quickNew" inert={!mobile && !collapsed} disabled={busy} onClick={newChat} title="New chat" aria-label="New chat">
+        <button className="chatIcon quickNew motion-safe:active:scale-95" inert={!mobile && !collapsed} disabled={busy} onClick={newChat} title="New chat" aria-label="New chat">
           <Plus size={19}/>
         </button>
       </div>
-      {modelError && <div className="chatNotice" role="alert">
+      {modelError && <div className="chatNotice motion-safe:animate-rise-fast" role="alert">
         {modelError} <button type="button" onClick={retryModels}>Refresh models</button>
       </div>}
-      {notice && <div className="chatNotice" role="status">{notice}</div>}
+      {notice && <div className="chatNotice motion-safe:animate-rise-fast" role="status">{notice}</div>}
       <div className="thread" ref={thread} role="region" aria-label="Messages" tabIndex={0}
         onScroll={event => {
           const el = event.currentTarget;
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
           setAway(!follow.current);
         }}>
-        {!turns.length && <section>
-          {temporary ? <CircleDashed size={46}/> : <span className="chatEmblem" aria-hidden="true"/>}
-          <h1>{temporary ? "Temporary chat" : "Ask AURA AI"}</h1>
-          <p>{temporary ? "This chat stays out of history. It won’t read or create memories." : mode}</p>
-        </section>}
-        {turns.map((t,i)=><article key={t.motionId ?? i}
-          data-entering={enteringId && enteringId === t.motionId ? "true" : undefined}>
-          <p className="question">{t.question}</p>
-          <small>AURA AI · {t.model}</small>
-          {t.answer ? <ChatAnswer text={t.answer}/> : !t.error && <p>Thinking…</p>}
-          {t.memoryStatus==="UNAVAILABLE" && <small role="status">Saved memories unavailable for this reply.</small>}
-          {t.memoryStatus==="NONE" && <small className="noMemory">No saved memories used</small>}
-          {t.memoryStatus==="USED" && !!t.memoriesUsed?.length &&
-            <details className="usedMemories">
-              <summary><Bookmark size={14}/> Memories used ({t.memoriesUsed.length}) <ChevronDown size={14}/></summary>
-              <small>Sent to the model with this question</small>
-              <ul>{t.memoriesUsed.map(fact=><li key={fact.key}>
-                <code>{fact.key}</code><p>{fact.content}</p>
-              </li>)}</ul>
-            </details>}
-          {t.error && <div role="status">{t.error}</div>}
-          {t.suggestionId && <MemorySuggestions key={t.suggestionId} requestId={t.suggestionId} source={t.source}/>}
-          {i===turns.length-1 && t.error && !busy && !conflict && !checking && <button onClick={()=>send(t.question,turns.slice(0,-1))}><RotateCcw size={14}/>Retry</button>}
-        </article>)}
+        <div key={threadKey} className="threadInner motion-safe:animate-rise-fast [--rise:6px]">
+          {!turns.length && <section className="motion-safe:animate-rise-fast">
+            {temporary ? <CircleDashed size={46} className="motion-safe:animate-pop"/> : <span className="chatEmblem motion-safe:animate-halo" aria-hidden="true"/>}
+            <h1>{temporary ? "Temporary chat" : "Ask AURA AI"}</h1>
+            <p>{temporary ? "This chat stays out of history. It won’t read or create memories." : mode}</p>
+            <div className="starterChips" role="group" aria-label="Suggested prompts">
+              {starterPrompts.map((prompt, idx) => (
+                <button key={prompt} type="button"
+                  style={{ animationDelay: `${idx * 45}ms` }}
+                  className="starterChip motion-safe:animate-rise-fast motion-safe:transition-all motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-95"
+                  disabled={busy || checking || conflict}
+                  onClick={() => {
+                    if (model) void send(prompt);
+                    else { setDraft(prompt); composerRef.current?.focus(); }
+                  }}>
+                  {idx === 0 && <GitBranch size={14}/>}{prompt}
+                </button>
+              ))}
+            </div>
+          </section>}
+          {turns.map((t,i)=>{
+            const entering = !!(enteringId && enteringId === t.motionId);
+            const isLast = i === turns.length - 1;
+            const streamingTurn = busy && isLast && !t.error;
+            return <article key={t.motionId ?? i}
+            data-entering={entering ? "true" : undefined}>
+            {editingIndex === i ? (
+              <form className="inlineEdit motion-safe:animate-rise-fast" onSubmit={e => {
+                e.preventDefault();
+                const next = editDraft.trim();
+                if (next) void send(next, turns.slice(0, i), false);
+              }}>
+                <textarea rows={2} maxLength={16000} value={editDraft}
+                  aria-label="Edit message"
+                  onChange={e => setEditDraft(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Escape") setEditingIndex(null); }}/>
+                <div>
+                  <button type="button" onClick={() => setEditingIndex(null)}>Cancel</button>
+                  <button type="submit" className="confirm" disabled={!editDraft.trim() || busy}>Send</button>
+                </div>
+              </form>
+            ) : (
+              <div className="questionRow group">
+                <div className="questionActions opacity-0 group-hover:opacity-100 focus-within:opacity-100 motion-safe:transition-opacity motion-safe:duration-150">
+                  <button type="button" className="questionAction motion-safe:active:scale-90"
+                    title={copiedPrompt === i ? "Copied" : "Copy prompt"}
+                    aria-label="Copy prompt"
+                    onClick={() => void copyPrompt(i, t.question)}>
+                    {copiedPrompt === i ? <Check size={13} className="motion-safe:animate-pop"/> : <Copy size={13}/>}
+                  </button>
+                  {!busy && !checking && !conflict && (
+                    <button type="button" className="questionAction motion-safe:active:scale-90"
+                      title={isLast && (temporary || !!t.error) ? "Edit and resend" : "Edit in composer"}
+                      aria-label="Edit prompt"
+                      onClick={() => startEdit(i, t.question)}>
+                      <Pencil size={13}/>
+                    </button>
+                  )}
+                </div>
+                <p className={`question ${entering ? "motion-safe:animate-rise-fast" : ""}`}>{t.question}</p>
+              </div>
+            )}
+            {t.answer ? <ChatAnswer text={t.answer} entering={entering} streaming={streamingTurn}/> : !t.error &&
+              <div className="auraThinking motion-safe:animate-rise-fast" role="status" aria-label="Generating response">
+                <div className="auraOrbBadge" aria-hidden="true">
+                  <span className="auraRing"/>
+                  <svg className="auraLogoAnim" width="20" height="16" viewBox="0 0 40 32">
+                    <path className="auraBar1" fill="currentColor" d="M0 30 16 2h8L8 30z"/>
+                    <path className="auraBar2" fill="currentColor" d="M13 30L25 9l14 21h-9l-5-8-4 8Z"/>
+                  </svg>
+                </div>
+              </div>}
+            {t.memoryStatus==="UNAVAILABLE" && <small role="status">Saved memories unavailable for this reply.</small>}
+            {t.memoryStatus==="NONE" && <small className="noMemory">No saved memories used</small>}
+            {t.memoryStatus==="USED" && !!t.memoriesUsed?.length &&
+              <details className="usedMemories">
+                <summary><Bookmark size={14}/> Memories used ({t.memoriesUsed.length}) <ChevronDown size={14}/></summary>
+                <small>Sent to the model with this question</small>
+                <ul>{t.memoriesUsed.map(fact=><li key={fact.key}>
+                  <code>{fact.key}</code><p>{fact.content}</p>
+                </li>)}</ul>
+              </details>}
+            {t.error && <div className="motion-safe:animate-rise-fast" role="status">{t.error}</div>}
+            {!streamingTurn && t.answer && (
+              <div className="msgActions">
+                <button type="button" className="motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+                  onClick={() => void copyAnswer(i, t.answer)}>
+                  {copiedTurn === i ? <Check size={14} className="motion-safe:animate-pop"/> : <Copy size={14}/>}
+                  {copiedTurn === i ? "Copied" : "Copy"}
+                </button>
+                {isLast && !t.error && !busy && !conflict && !checking && (
+                  <button type="button" className="group motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+                    onClick={() => void send(t.question, turns.slice(0, -1), !temporary)}>
+                    <RotateCcw size={14} className="motion-safe:transition-transform motion-safe:duration-300 group-hover:-rotate-45"/>Regenerate
+                  </button>
+                )}
+              </div>
+            )}
+            {t.suggestionId && <MemorySuggestions key={t.suggestionId} requestId={t.suggestionId} source={t.source}/>}
+            {isLast && t.error && !busy && !conflict && !checking &&
+              <button className="group motion-safe:animate-rise-fast motion-safe:transition-colors motion-safe:duration-200 motion-safe:active:scale-95"
+                onClick={()=>send(t.question,turns.slice(0,-1), false)}>
+                <RotateCcw size={14} className="motion-safe:transition-transform motion-safe:duration-300 group-hover:-rotate-45"/>Retry
+              </button>}
+          </article>;
+          })}
+        </div>
       </div>
       <div className="composeArea">
-        {away && <button className="jumpLatest" aria-label="Jump to latest message" onClick={scrollToLatest}>
+        {away && <button className="jumpLatest motion-safe:animate-rise-fast motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-95" aria-label="Jump to latest message" onClick={() => scrollToLatest(true)}>
           <ArrowDown size={17}/>
         </button>}
-        <form onSubmit={event => { event.preventDefault(); void send(); }}>
-          <textarea aria-label="Message" placeholder={temporary ? "Message in temporary chat…" : "Message AURA AI…"}
+        <form className="composeBox motion-safe:transition-[transform,border-color,box-shadow,background-color] motion-safe:duration-250 motion-safe:ease-out"
+          onSubmit={event => { event.preventDefault(); void send(); }}>
+          <textarea ref={composerRef} aria-label="Message" placeholder={temporary ? "Ask anything in temporary chat…" : "Ask AURA AI anything…"}
             rows={1} maxLength={16000} autoComplete="off" value={draft} onChange={e => setDraft(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -494,10 +648,37 @@ export function Chat({ visible, modelError, retryModels, ...selection }: ModelSe
                 void send();
               }
             }}/>
-          {busy && active.current
-            ? <button key="stop" type="button" disabled={saving || !active.current} aria-label="Stop"
-                onClick={() => active.current && cancel(active.current)}><Square size={15} fill="currentColor"/></button>
-            : <button key="send" aria-label="Send" disabled={busy || checking || conflict || !model || !draft.trim()}><ArrowUp/></button>}
+          <div className="composeBar">
+            <div className="composePills">
+              <button type="button" className="composePill motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+                aria-pressed={canSave && useMemory} disabled={!canSave}
+                title={canSave ? "Include saved memories in replies" : "Saved memories unavailable in this mode"}
+                onClick={() => {
+                  const next = !useMemory;
+                  setUseMemory(next);
+                  localStorage.setItem("aura.useMemory", next ? "on" : "off");
+                }}>
+                <Bookmark size={13}/><span>Memory</span>
+              </button>
+              <button type="button" className="composePill motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+                disabled={busy} title="Insert diagram prompt"
+                onClick={() => insertPromptPrefix("Draw a diagram for ")}>
+                <GitBranch size={13}/><span>Diagram</span>
+              </button>
+              <button type="button" className="composePill motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+                disabled={busy} title="Insert study checklist prompt"
+                onClick={() => insertPromptPrefix("Create a checklist with Lec and Notes tags for ")}>
+                <ListChecks size={13}/><span>Checklist</span>
+              </button>
+            </div>
+            <div className="composeRight">
+              <span className="composeHint">{draft.length > 500 ? `${draft.length}/16000` : "Enter to send"}</span>
+              {busy && active.current
+                ? <button className="composeAction stopBtn motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out enabled:hover:scale-105 motion-safe:active:scale-95" key="stop" type="button" disabled={saving || !active.current} aria-label="Stop"
+                    onClick={() => active.current && cancel(active.current)}><Square size={14} fill="currentColor" className="motion-safe:animate-pop"/></button>
+                : <button className="composeAction sendBtn motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out enabled:hover:scale-105 motion-safe:active:scale-95" key="send" aria-label="Send" disabled={busy || checking || conflict || !model || !draft.trim()}><ArrowUp size={17} className="motion-safe:animate-pop"/></button>}
+            </div>
+          </div>
         </form>
         {turns.length > 0 && (!busy || saving) && <small role="status">{mode}
           {localThread && !conflict && !checking && !busy && <button type="button" onClick={refresh}>Sync now</button>}

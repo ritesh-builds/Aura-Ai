@@ -44,7 +44,7 @@ export function MenuPanel({ label, trigger, children, className }: {
       close();
     }
   }}>
-    <button type="button" ref={button} onClick={() => setOpen(value => !value)}
+    <button type="button" ref={button} className="motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" onClick={() => setOpen(value => !value)}
       aria-label={label} title={label} aria-expanded={open} aria-controls={id}>
       {trigger}
     </button>

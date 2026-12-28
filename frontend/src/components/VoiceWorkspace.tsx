@@ -26,7 +26,7 @@ function InputLevel({ audio, preview }: Pick<OrbProps, "audio"> & { preview: boo
     }, 40);
     return () => window.clearInterval(timer);
   }, [audio]);
-  return <label className="orbLabel">{preview ? "Demo level" : "Mic input"}
+  return <label className="orbLabel motion-safe:animate-rise-fast">{preview ? "Demo level" : "Mic input"}
     <meter ref={meter} min="0" max="1" value={0}/>
   </label>;
 }
@@ -45,7 +45,7 @@ export function VoiceWorkspace({ variant, ...selection }: Props) {
     return () => preference.removeEventListener("change", sync);
   }, []);
 
-  return <main className="voice" data-reduced={reduced}>
+  return <main className="voice motion-safe:animate-rise" data-reduced={reduced}>
     <ModelPicker {...selection}/>
     <VoiceStage
       visual={<OrbRenderer variant={variant} audio={audio} state={state}
@@ -58,11 +58,11 @@ export function VoiceWorkspace({ variant, ...selection }: Props) {
         : "Watch the particles respond to your voice.")}
       meter={preview || state === "listening" ? <InputLevel audio={audio} preview={preview}/> : null}
       controls={<>
-        <button className="micAction" onClick={mic ? stop : listen}>
+        <button className="micAction motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97]" onClick={mic ? stop : listen}>
           {mic ? <Square size={15} fill="currentColor"/> : <Mic size={18}/>}
           {mic ? state === "requesting" ? "Cancel" : "Stop listening" : "Start listening"}
         </button>
-        <button className="demoAction" onClick={preview ? stop : demo}>
+        <button className="demoAction motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97]" onClick={preview ? stop : demo}>
           {preview ? <Square size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
           {preview ? "Stop demo" : "Try demo"}
         </button>
@@ -70,7 +70,7 @@ export function VoiceWorkspace({ variant, ...selection }: Props) {
     />
     <footer>
       <span><LockKeyhole size={14}/> Audio stays on this device</span>
-      <button onClick={() => setReduced(value => !value)} aria-pressed={reduced}>
+      <button className="motion-safe:transition-colors motion-safe:duration-200 motion-safe:active:scale-95" onClick={() => setReduced(value => !value)} aria-pressed={reduced}>
         {reduced ? <Play size={14}/> : <Pause size={14}/>}
         {reduced ? "Full motion" : "Reduce motion"}
       </button>

@@ -126,20 +126,22 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
 
   function list(label: string, items: ChatSummary[], pending = false) {
     if (!items.length) return null;
-    return <div className="historyGroup" key={label}>
+    return <div className="historyGroup motion-safe:animate-rise-fast [--rise:6px]" key={label}>
       <h3>{label}</h3>
-      {items.map(item => <div key={item.id} className="historyRow">
+      {items.map((item, idx) => <div key={item.id}
+        style={{ animationDelay: `${Math.min(idx, 6) * 20}ms` }}
+        className="historyRow group motion-safe:animate-rise-fast [--rise:4px] motion-safe:transition-all motion-safe:duration-200">
         {trashView ? <>
           <span className="trashedTitle" title={item.title}>{item.title}</span>
-          <button className="rowAction" disabled={disabled}
+          <button className="rowAction motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90" disabled={disabled}
             aria-label={"Restore " + item.title} title="Restore chat"
             onClick={() => void run(item, "RESTORE")}><RotateCcw size={15}/></button>
         </> : <>
-          <button className="openChat" title={item.title} disabled={busy}
+          <button className="openChat motion-safe:transition-transform motion-safe:duration-200 group-hover:translate-x-0.5" title={item.title} disabled={busy}
             aria-current={item.id === selected ? "true" : undefined} onClick={() => open(item)}>
             {item.pinnedAt != null ? <Pin size={14}/> : <MessageSquare size={15}/>}<span>{item.title}</span>
           </button>
-          {!pending && <button className="rowAction" disabled={disabled || pendingIds.has(item.id)}
+          {!pending && <button className="rowAction opacity-75 group-hover:opacity-100 focus-visible:opacity-100 motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90" disabled={disabled || pendingIds.has(item.id)}
             aria-label={"Actions for " + item.title} aria-expanded={menu?.item.id === item.id}
             title={pendingIds.has(item.id) ? "Waiting for sync" : "Chat actions"}
             onClick={event => {
@@ -178,7 +180,7 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
       {empty && <p>{query ? "No matching chats" : storage === "checking" ? "Loading history…"
         : storage !== "ready" ? "History unavailable" : trashView ? "Trash is empty" : "No chats yet"}</p>}
     </div>
-    {feedback && <div className="historyFeedback" role="status">
+    {feedback && <div className="historyFeedback motion-safe:animate-rise-fast [--rise:5px]" role="status">
       <span>{feedback}</span><button aria-label="Dismiss" onClick={() => setFeedback("")}><X size={14}/></button>
     </div>}
     {!trashView && <button className="trashLink" onClick={swapView}><Trash2 size={16}/>Trash</button>}
@@ -189,7 +191,7 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
       <button className="chatIcon" aria-label="Reload history" title="Reload history" disabled={busy || storage === "checking"}
         onClick={refresh}><RefreshCw size={15}/></button>
     </div>
-    {menu && <div ref={actions} className="historyActions" role="group" aria-label="Chat actions"
+    {menu && <div ref={actions} className="historyActions motion-safe:animate-rise-fast [--rise:5px]" role="group" aria-label="Chat actions"
       onKeyDown={event => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -216,8 +218,8 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
               onChange={event => setName(event.target.value)}/></label>
           : <p>Move <strong>“{confirmation.item.title}”</strong> to Trash? You can restore it later. Saved memories stay available.</p>}
         <div>
-          <button type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>Cancel</button>
-          <button type="submit" className={confirmation.action === "TRASH" ? "danger" : "confirm"}
+          <button className="motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>Cancel</button>
+          <button type="submit" className={`${confirmation.action === "TRASH" ? "danger" : "confirm"} motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95`}
             disabled={disabled || (confirmation.action === "RENAME" && (!name.trim() || name.trim() === confirmation.item.title))}>
             {busy ? "Saving…" : confirmation.action === "RENAME" ? "Save" : "Move to Trash"}
           </button>

@@ -37,6 +37,8 @@ public final class SystemPromptService {
                 """ + memory + instruction + "\n" + """
                 Earlier messages may have different language instructions. Follow the current response language.
                 Preserve code, identifiers, technical terms and explicitly requested translations or quotations.
+                Only include a ```mermaid code block when the user asks for a diagram or flowchart, using simple quoted node labels like A["Step 1"] without nested quotes.
+                When presenting a study plan, preparation order, or checklist, use a ```checklist code block with "# Title" and "- [ ] Topic | Note" lines. Use Markdown tables for structured comparisons.
                 """;
     }
 }

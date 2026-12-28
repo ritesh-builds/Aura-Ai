@@ -1,102 +1,117 @@
-.app.orbPage { padding-bottom: 0; display: flex; flex-direction: column }
-.orbPage.ink { background: #fafaf9 }
-.orbPage.dune { background: radial-gradient(ellipse at 50% 38%, #ffe1be, #fff9f2 60%) }
-.orbPage header { border-bottom-color: color-mix(in srgb, var(--line) 55%, transparent) }
-.nav { width: min(94%, 1440px); min-height: 76px }
-.views { position: relative; isolation: isolate; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); background: var(--soft); border-radius: 28px }
-.views button { padding: 10px 17px; border-radius: 24px; font-size: 13px; font-weight: 540; color: var(--muted) }
-.views button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 4px #0002; color: var(--fg) }
-.views button:hover { color: var(--fg) }
-.views[data-indicator]::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 4px auto 4px 0;
-  width: var(--tab-width); translate: var(--tab-x) 0; border-radius: 24px;
-  background: var(--panel); box-shadow: 0 1px 4px #0002;
-  transition: translate 260ms var(--ease-slide), width 220ms var(--ease-slide),
-              background-color .2s, box-shadow .2s;
-}
-.views[data-indicator] button[aria-pressed=true] { background: transparent; box-shadow: none }
-.appearance { padding: 26px; border-radius: 18px }
-.appearance .close { position: absolute; right: 19px; top: 19px; width: 32px; height: 32px }
-.appearance h2 { margin-bottom: 24px; font-size: 20px }
-.appearance .themes { max-width: none }
-.appearance .themes button { flex: 1; padding-inline: 4px }
-.appearance h3 { margin: 22px 0 10px; font-size: 13px; color: var(--muted); font-weight: 530 }
-.orbOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
-.orbOptions button {
-  padding: 15px 4px; border: 1px solid var(--line); background: #090909; color: #eee;
-  flex-direction: column; font-size: 13px; border-radius: 14px; position: relative;
-}
-.orbOptions button[aria-pressed=true], .orbOptions button:hover { border-color: #aaa; box-shadow: inset 0 0 0 1px #eee }
-.orbOptions svg { position: absolute; right: 10px; top: 10px; color: white }
-.orbOptions span { width: 48px; height: 48px; border-radius: 100% }
-.orbOptions [data-variant=particle] span {
-  background: radial-gradient(circle,transparent 33%,#ffffff29 60%,#ffffffbb 68%,transparent 72%),
-              radial-gradient(#aaa .8px, transparent 1px) 0 0 / 4px 4px;
-  border: 1px dotted #eee;
-}
+@layer components {
+  .app.orbPage { padding-bottom: 0; display: flex; flex-direction: column }
+  .app[data-view=voice] { height: 100dvh; min-height: 0; overflow: hidden }
+  .orbPage.ink[data-mode="light"] { background: #fafaf9 }
+  .orbPage.dune[data-mode="light"] { background: radial-gradient(ellipse at 50% 38%, #ffe1be, #fff9f2 60%) }
+  .orbPage.pulse[data-mode="light"] { background: radial-gradient(ellipse at 50% 38%, #ebe5ff, #faf9ff 62%) }
+  .orbPage header { border-bottom-color: color-mix(in srgb, var(--line) 55%, transparent) }
+  .nav { width: min(94%, 1440px); min-height: 76px }
+  .views { position: relative; isolation: isolate; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); background: var(--soft); border-radius: 28px }
+  .views button { padding: 10px 17px; border-radius: 24px; font-size: 13px; font-weight: 540; color: var(--muted) }
+  .views button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 4px #0002; color: var(--fg) }
+  .views button:hover { color: var(--fg) }
+  .views[data-indicator]::before {
+    content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 4px auto 4px 0;
+    width: var(--tab-width); translate: var(--tab-x) 0; border-radius: 24px;
+    background: var(--panel); box-shadow: 0 1px 4px #0002;
+    transition: translate 320ms var(--ease-slide), width 280ms var(--ease-slide),
+                background-color .24s var(--ease-out), box-shadow .24s var(--ease-out);
+  }
+  .views[data-indicator] button[aria-pressed=true] { background: transparent; box-shadow: none }
 
-.app.orbPage[data-orb=particle] {
-  --bg: #000; --panel: #101012; --fg: #fafafa; --muted: #aaaab2; --soft: #17171b; --line: #2b2b30;
-  --accent: #fff; --onAccent: #090909;
-  color-scheme: dark; background: var(--bg);
-}
-.orbPage[data-orb=particle].dune { --accent: #ffb283 }
-.orbPage[data-orb=particle].pulse { --accent: #c9b9ff }
-.orbPage[data-orb=particle] .views:not([data-indicator]) button[aria-pressed=true],
-.orbPage[data-orb=particle] .views[data-indicator]::before { background: #29292d; box-shadow: inset 0 0 0 1px #ffffff12 }
-.orbPage[data-orb=particle] .modelPicker .mark { filter: grayscale(1) brightness(1.8) }
-[data-orb=particle].orbPage .themes button[aria-pressed=true] { background: #343434 }
-[data-orb=particle].orbPage .orbLabel { color: var(--accent) }
-.orbLabel meter {
-  width: 82px; height: 12px; appearance: none; border: none; background: #333;
-  mask-image: repeating-linear-gradient(to right, black 0 2px, transparent 2px 5px);
-}
-.orbLabel meter::-webkit-meter-bar { background: #333; border: 0; border-radius: 0; height: 12px }
-.orbLabel meter::-webkit-meter-optimum-value { background: #fff; transition: none }
-.orbLabel meter::-moz-meter-bar { background: #fff }
+  .appearance { padding: 26px; border-radius: 18px }
+  .appearance .close { position: absolute; right: 19px; top: 19px; width: 32px; height: 32px }
+  .appearance h2 { margin-bottom: 24px; font-size: 20px }
+  .appearance .themes { max-width: none }
+  .appearance .themes button { flex: 1; padding-inline: 4px }
+  .appearance h3 { margin: 22px 0 10px; font-size: 13px; color: var(--muted); font-weight: 530 }
+  .orbOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+  .orbOptions button {
+    padding: 15px 4px; border: 1px solid var(--line); background: #090909; color: #eee;
+    flex-direction: column; font-size: 13px; border-radius: 14px; position: relative;
+  }
+  .orbOptions button[aria-pressed=true], .orbOptions button:hover { border-color: #aaa; box-shadow: inset 0 0 0 1px #eee }
+  .orbOptions svg { position: absolute; right: 10px; top: 10px; color: white }
+  .orbOptions span { width: 48px; height: 48px; border-radius: 100% }
+  .orbOptions [data-variant=particle] span {
+    background: radial-gradient(circle, transparent 33%, #ffffff29 60%, #ffffffbb 68%, transparent 72%),
+                radial-gradient(#aaa .8px, transparent 1px) 0 0 / 4px 4px;
+    border: 1px dotted #eee;
+  }
 
+  /* Dark mode voice/chat particle surface */
+  .app.orbPage[data-mode="dark"][data-orb=particle] {
+    --bg: #000; --panel: #101012; --fg: #fafafa; --muted: #aaaab2; --soft: #17171b; --line: #2b2b30;
+    --accent: #fff; --onAccent: #090909;
+    background: var(--bg);
+  }
+  .orbPage[data-mode="dark"][data-orb=particle].dune { --accent: #ffb283; background: radial-gradient(ellipse at 50% 38%, #1e130d, #090706 68%) }
+  .orbPage[data-mode="dark"][data-orb=particle].pulse { --accent: #c9b9ff; background: radial-gradient(ellipse at 50% 38%, #17132c, #07070c 68%) }
+  .orbPage[data-mode="dark"][data-orb=particle] .views { background: #0e0e10 }
+  .orbPage[data-mode="dark"][data-orb=particle] .views:not([data-indicator]) button[aria-pressed=true],
+  .orbPage[data-mode="dark"][data-orb=particle] .views[data-indicator]::before { background: #29292d; box-shadow: inset 0 0 0 1px #ffffff12 }
+  .orbPage[data-mode="dark"][data-orb=particle] .modelPicker .mark { filter: grayscale(1) brightness(1.8) }
+  [data-mode="dark"][data-orb=particle].orbPage .themes button[aria-pressed=true] { background: #343434 }
 
-.voice {
-  display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center;
-  position:relative; padding:20px 0 68px;
-}
-.orbLabel { display:flex; align-items:center; justify-content:center; gap:9px; text-transform:uppercase; letter-spacing:.17em; font-size:10px; font-weight:640 }
-.voice[data-reduced=true], .voice[data-reduced=true] *, .voice[data-reduced=true] *::before {
-  animation: none !important; transition: none !important;
-}
-.voice footer {
-  position:absolute; bottom:max(16px,env(safe-area-inset-bottom)); width:min(94%,1440px);
-  display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted);
-}
-.voice footer span { display:flex; gap:7px; align-items:center }
-.voice footer button { padding:10px 0 }
-.voice footer button:hover { color:var(--fg) }
-.nav .brand { gap:9px; font-size:19px; font-weight:670; letter-spacing:.095em; white-space:nowrap }
-.nav .brand svg { width:30px; height:26px }
-.nav .brand span { font-weight:400; color:var(--muted); letter-spacing:.05em; margin-left:-4px }
-.nav .connection span { font-size:12px }
-.orbPage .views { background:#0e0e10 }
-@media(max-width:1000px) {
-  .views button { padding-inline:12px }
-  .nav .connection { gap:12px }
-}
-@media(max-width:800px) {
-  .nav { width:92%; min-height:0; row-gap:12px; padding:12px 0 }
-  .views { grid-row:2; grid-column:1/-1; justify-self:center; width:min(100%,420px) }
-  .views button { flex:1; padding:10px 4px; gap:6px; font-size:12px }
-  .voice { padding:16px 0 65px }
-  .voice footer { width:92%; font-size:11px }
-}
-@media(max-width:480px) {
-  .nav .icon { height:36px; width:36px }
-  .nav .brand { font-size:16px; gap:7px }
-  .nav .brand svg { width:25px }
-  .nav .connection span { font-size:11px }
-  .views button svg { display:none }
-  .voice footer { bottom:max(9px,env(safe-area-inset-bottom)); justify-content:center; flex-wrap:wrap; gap:0 15px; font-size:10px }
-  .appearance { padding:20px 14px }
-}
-@media(max-height:560px) and (min-width:600px) {
-  .voice { padding:8px 0 48px }
-  .voice footer { bottom:4px }
+  /* Light mode particle orb adapts without touching WebGL shaders */
+  .orbPage[data-mode="light"] .voice canvas { filter: invert(1); mix-blend-mode: multiply }
+  .orbPage[data-mode="light"] .orbLabel { color: var(--fg) }
+  .orbPage[data-mode="dark"] .orbLabel { color: var(--accent) }
+  .orbLabel meter {
+    width: 82px; height: 12px; appearance: none; border: none; background: var(--line);
+    mask-image: repeating-linear-gradient(to right, black 0 2px, transparent 2px 5px);
+  }
+  .orbLabel meter::-webkit-meter-bar { background: var(--line); border: 0; border-radius: 0; height: 12px }
+  .orbLabel meter::-webkit-meter-optimum-value { background: var(--fg); transition: none }
+  .orbLabel meter::-moz-meter-bar { background: var(--fg) }
+  [data-mode="dark"] .orbLabel meter,
+  [data-mode="dark"] .orbLabel meter::-webkit-meter-bar { background: #333 }
+  [data-mode="dark"] .orbLabel meter::-webkit-meter-optimum-value,
+  [data-mode="dark"] .orbLabel meter::-moz-meter-bar { background: #fff }
+
+  .voice {
+    display: flex; flex: 1; min-height: 0; overflow: auto; scrollbar-width: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    position: relative; padding: 20px 0 68px;
+  }
+  .voice::-webkit-scrollbar { display: none }
+  .orbLabel { display: flex; align-items: center; justify-content: center; gap: 9px; text-transform: uppercase; letter-spacing: .17em; font-size: 10px; font-weight: 640 }
+  .voice[data-reduced=true], .voice[data-reduced=true] *, .voice[data-reduced=true] *::before {
+    animation: none !important; transition: none !important;
+  }
+  .voice footer {
+    position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); width: min(94%, 1440px);
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted);
+  }
+  .voice footer span { display: flex; gap: 7px; align-items: center }
+  .voice footer button { padding: 10px 0 }
+  .voice footer button:hover { color: var(--fg) }
+  .nav .brand { gap: 9px; font-size: 19px; font-weight: 670; letter-spacing: .095em; white-space: nowrap }
+  .nav .brand svg { width: 30px; height: 26px }
+  .nav .brand span { font-weight: 400; color: var(--muted); letter-spacing: .05em; margin-left: -4px }
+  .nav .connection span { font-size: 12px }
+  @media(max-width:1000px) {
+    .views button { padding-inline: 12px }
+    .nav .connection { gap: 12px }
+  }
+  @media(max-width:800px) {
+    .nav { width: 92%; min-height: 0; row-gap: 12px; padding: 12px 0 }
+    .views { grid-row: 2; grid-column: 1/-1; justify-self: center; width: min(100%, 420px) }
+    .views button { flex: 1; padding: 10px 4px; gap: 6px; font-size: 12px }
+    .voice { padding: 16px 0 65px }
+    .voice footer { width: 92%; font-size: 11px }
+  }
+  @media(max-width:480px) {
+    .nav .icon { height: 36px; width: 36px }
+    .nav .brand { font-size: 16px; gap: 7px }
+    .nav .brand svg { width: 25px }
+    .nav .connection span { font-size: 11px }
+    .views button svg { display: none }
+    .voice footer { bottom: max(9px, env(safe-area-inset-bottom)); justify-content: center; flex-wrap: wrap; gap: 0 15px; font-size: 10px }
+    .appearance { padding: 20px 14px }
+  }
+  @media(max-height:560px) and (min-width:600px) {
+    .voice { padding: 8px 0 48px }
+    .voice footer { bottom: 4px }
+  }
 }
