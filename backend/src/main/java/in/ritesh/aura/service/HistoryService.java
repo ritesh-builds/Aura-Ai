@@ -1,5 +1,7 @@
 package in.ritesh.aura.service;
 
+import in.ritesh.aura.dto.request.HistoryActionRequest;
+import in.ritesh.aura.dto.request.HistoryActionRequest.Action;
 import in.ritesh.aura.dto.request.HistoryRequest;
 import in.ritesh.aura.dto.request.HistoryRequest.Turn;
 import in.ritesh.aura.dto.response.HistoryResponse;
@@ -27,11 +29,48 @@ public class HistoryService {
     }
 
     public List<Conversation> list() {
-        return conversations.findAllByOrderByUpdatedAtDesc();
+        return list(false);
+    }
+
+    public List<Conversation> list(boolean includeTrashed) {
+        return includeTrashed ? conversations.findAllByOrderByPinnedAtDescUpdatedAtDescIdAsc()
+                : conversations.findAllByTrashedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc();
+    }
+
+    @Transactional
+    public Conversation manage(UUID id, HistoryActionRequest request) {
+        var chat = conversations.findById(id.toString())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!chat.revision.equals(request.getRevision())
+                || (chat.trashedAt != null) != (request.getAction() == Action.RESTORE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chat changed. Refresh history.");
+        }
+
+        // Keep the last message timestamp intact when organizing the sidebar.
+        switch (request.getAction()) {
+            case PIN -> {
+                if (chat.pinnedAt != null) return chat;
+                chat.pinnedAt = System.currentTimeMillis();
+            }
+            case UNPIN -> {
+                if (chat.pinnedAt == null) return chat;
+                chat.pinnedAt = null;
+            }
+            case RENAME -> {
+                if (request.getTitle().equals(chat.title)) return chat;
+                chat.title = request.getTitle();
+            }
+            case TRASH -> chat.trashedAt = System.currentTimeMillis();
+            case RESTORE -> chat.trashedAt = null;
+        }
+        chat.lastActionRevision = chat.revision + 1;
+        conversations.flush();
+        return chat;
     }
 
     public HistoryResponse read(UUID id) {
         var chat = conversations.findById(id.toString())
+                .filter(item -> item.trashedAt == null)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var rows = messages.findByConversationIdOrderById(chat.id);
         var turns = new ArrayList<Turn>();
@@ -39,7 +78,7 @@ public class HistoryService {
             var answer = rows.get(i + 1);
             turns.add(new Turn(rows.get(i).content, answer.content, answer.model));
         }
-        return new HistoryResponse(chat.revision, turns);
+        return new HistoryResponse(chat.revision, turns, chat.conversationLanguage);
     }
 
     @Transactional
@@ -48,16 +87,22 @@ public class HistoryService {
         var chat = conversations.findById(id.toString()).orElseGet(() ->
                 new Conversation(id.toString(), t.getQuestion().split("\\R", 2)[0]
                         .replaceFirst("(?s)^(.{1,80}).*$", "$1")));
+        if (chat.trashedAt != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Restore the chat before continuing.");
+        }
         long expected = change.getRevision();
         long actual = chat.revision == null ? -1L : chat.revision;
         if (actual != expected) {
             // The transaction may have committed just before the client lost the response.
             // Acknowledge only the exact last turn at the immediately following revision.
-            if (actual >= 0 && expected == actual - 1 && matchesLatest(chat, t)) {
+            if (actual >= 0 && expected == actual - 1 && !chat.revision.equals(chat.lastActionRevision)
+                    && (change.getConversationLanguage() == null || change.getConversationLanguage() == chat.conversationLanguage)
+                    && matchesLatest(chat, t)) {
                 return chat;
             }
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
+        if (change.getConversationLanguage() != null) chat.conversationLanguage = change.getConversationLanguage();
         chat.updatedAt = Math.max(chat.updatedAt + 1, System.currentTimeMillis());
         if (change.getReplace()) {
             var rows = messages.findTop2ByConversationIdOrderByIdDesc(chat.id);

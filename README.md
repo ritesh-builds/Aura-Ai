@@ -1,12 +1,28 @@
 # AURA AI
 
-**Phase 4D** supports [saved memory in chat](docs/memory-retrieval.md). With storage enabled, use **Memory** to include relevant approved facts in the next reply. **Memory extraction** controls suggestions separately. Expand **Memories used** to see the facts supplied to the model.
+**Phase 4D** supports [saved memory in chat](docs/memory-retrieval.md). With storage enabled, use **Use saved memories** to include relevant approved facts in the next reply. **Memory extraction** controls suggestions separately. Expand **Memories used** to see the facts supplied to the model.
+
+## Response language
+
+In **Chat settings**, choose **Response language** or give a language instruction in chat. A chat setting takes effect on the next request and is saved with the next completed turn. Changing models keeps the same chat language.
+
+| Request | Effect |
+| --- | --- |
+| Talk to me in Hinglish | Use Roman-script Hinglish throughout this chat |
+| Give this answer in English | Use English once, then resume the chat language |
+| Remember to reply in Hindi | Set Hindi for this chat and as the personal default after a successful reply |
+| Reset language | Match the current message in this chat |
+| Remember to reset language | Restore automatic detection as the personal default |
+
+**Follow default** inherits your personal setting. **Auto-detect** follows your current message even if you saved a different default. Temporary chats start in automatic mode and keep changes only while open.
+
+Review [V3__response_language.sql](backend/src/main/resources/db/migration/V3__response_language.sql) before starting the MySQL profile. Flyway runs pending migrations on startup. This migration adds a language column to existing conversations and seeds a single personal default. The app confirms successful default saves separately from model text. If a default save fails, the preference stays in the current chat. Repeat the explicit save request after MySQL reconnects.
 
 ## Phase 4B · Memory suggestions
 
 Open Chat and set **Memory extraction** to **Follow chat model**, an installed local model, or **Off**. The selection lives in the browser and applies to the next message. An unavailable selection disables extraction until the model returns or you switch it.
 
-After a successful reply, AURA AI checks the latest user message for personal statements. Review suggested quotes before choosing **Save** or **Dismiss**. Save requires a saved conversation and the memory migration. Dismiss hides the suggestion locally. Refreshing or switching conversations clears the cards. The original conversation follows its own history settings. The Memory switch controls whether approved facts are eligible for later prompts.
+After a successful reply, AURA AI checks the latest user message for personal statements. Review suggested quotes before choosing **Save** or **Dismiss**. Save requires a saved conversation and the memory migration. Dismiss hides the suggestion locally. Refreshing or switching conversations clears the cards. The original conversation follows its own history settings. The saved memories switch controls whether approved facts are eligible for later prompts.
 
 ## Phase 4A · Approved memories
 
@@ -14,9 +30,23 @@ The [memory API](docs/architecture.md#approved-memory-storage) stores individual
 
 Review [V2__memories.sql](backend/src/main/resources/db/migration/V2__memories.sql) before restarting with the MySQL profile. Flyway applies pending migrations on startup. Run `mvn test` from `backend/` to exercise the API with an isolated H2 database.
 
+## Organize saved chats
+
+Review [V4__chat_management.sql](backend/src/main/resources/db/migration/V4__chat_management.sql) before starting the MySQL profile. Flyway applies pending migrations on startup.
+
+Open **Chat** and use **⋯** beside a saved conversation. **Pin** moves it above the date groups. **Unpin** returns it to its original date group. **Rename** accepts a single line of 1 to 80 characters.
+
+**Delete** asks for confirmation and moves the conversation to **Trash**. Open Trash at the bottom of the sidebar and choose **Restore** to recover it. Messages, language and pin status are retained. Saved memories remain available independently. There is no automatic purge.
+
+Temporary chats stay out of the sidebar. Pending chats must finish syncing before you can manage them. If another tab changes a conversation, reload the list and reopen it before editing again.
+
 ## Phase 3A · Local conversation history
 
-The default **Tab only** mode requires no database. Refresh clears the active view. In **Saved chats** mode, use the history selector to reopen a conversation after refresh. New chat starts a separate thread. Stop and failed generations leave the last saved answer intact.
+Use the `mysql` profile on every backend launch to access saved conversations and memories. The sidebar lists saved conversations after a refresh. **Saved to MySQL** means the backend confirmed the turn. Restarting Spring Boot does not remove committed rows.
+
+Completed normal turns are queued in this browser's IndexedDB until confirmed. **Pending sync** means the copy is local and will sync automatically when the MySQL profile is reachable. Use the same browser profile and origin, for example `http://127.0.0.1:3000`. Clearing site data or closing a private session can remove unsynced turns. The browser copy is not encrypted by the app. If browser storage is blocked, keep the tab open until confirmation.
+
+**Temporary chat** bypasses the queue, saved history, memory lookup and extraction. Partial, stopped and failed replies are excluded from history.
 
 To enable storage, provision an empty local MySQL database named `aura_db` with utf8mb4 and a dedicated account scoped to that database. In `backend/`, copy `.env.example` to `.env` if you do not already have one. Set `AURA_DB_USER` and `AURA_DB_PASSWORD` privately. Spring reads this file as Java properties, so omit shell quotes and escape literal backslashes as `\\`. OS environment variables take precedence. Keep credentials out of the frontend and source control.
 
@@ -26,7 +56,7 @@ Messages are stored as plain text. Keep this single-user API on loopback. A save
 
 ## Phase 2B.2 · Streaming chat
 
-Open [Chat](http://127.0.0.1:3000/?view=chat) and select a local model. Enter sends, Shift+Enter adds a line. Stop interrupts a reply and Retry replaces the latest response. New chat or refreshing clears the in-memory conversation.
+Open [Chat](http://127.0.0.1:3000/?view=chat) and select a local model. Enter sends, Shift+Enter adds a line. Stop interrupts a reply. Retry appears only on failed or stopped replies. Use Sync now for pending saves without regenerating the answer.
 
 AURA AI is a local-first personal AI platform with a Next.js frontend and a Spring Boot backend. Maven builds the backend as `aura-ai`.
 

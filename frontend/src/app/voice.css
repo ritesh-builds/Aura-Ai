@@ -3,10 +3,18 @@
 .orbPage.dune { background: radial-gradient(ellipse at 50% 38%, #ffe1be, #fff9f2 60%) }
 .orbPage header { border-bottom-color: color-mix(in srgb, var(--line) 55%, transparent) }
 .nav { width: min(94%, 1440px); min-height: 76px }
-.views { display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); background: var(--soft); border-radius: 28px }
+.views { position: relative; isolation: isolate; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); background: var(--soft); border-radius: 28px }
 .views button { padding: 10px 17px; border-radius: 24px; font-size: 13px; font-weight: 540; color: var(--muted) }
 .views button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 4px #0002; color: var(--fg) }
 .views button:hover { color: var(--fg) }
+.views[data-indicator]::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 4px auto 4px 0;
+  width: var(--tab-width); translate: var(--tab-x) 0; border-radius: 24px;
+  background: var(--panel); box-shadow: 0 1px 4px #0002;
+  transition: translate 260ms var(--ease-slide), width 220ms var(--ease-slide),
+              background-color .2s, box-shadow .2s;
+}
+.views[data-indicator] button[aria-pressed=true] { background: transparent; box-shadow: none }
 .appearance { padding: 26px; border-radius: 18px }
 .appearance .close { position: absolute; right: 19px; top: 19px; width: 32px; height: 32px }
 .appearance h2 { margin-bottom: 24px; font-size: 20px }
@@ -34,7 +42,8 @@
 }
 .orbPage[data-orb=particle].dune { --accent: #ffb283 }
 .orbPage[data-orb=particle].pulse { --accent: #c9b9ff }
-.orbPage[data-orb=particle] .views button[aria-pressed=true] { background: #29292d; box-shadow: inset 0 0 0 1px #ffffff12 }
+.orbPage[data-orb=particle] .views:not([data-indicator]) button[aria-pressed=true],
+.orbPage[data-orb=particle] .views[data-indicator]::before { background: #29292d; box-shadow: inset 0 0 0 1px #ffffff12 }
 .orbPage[data-orb=particle] .modelPicker .mark { filter: grayscale(1) brightness(1.8) }
 [data-orb=particle].orbPage .themes button[aria-pressed=true] { background: #343434 }
 [data-orb=particle].orbPage .orbLabel { color: var(--accent) }
@@ -52,6 +61,9 @@
   position:relative; padding:20px 0 68px;
 }
 .orbLabel { display:flex; align-items:center; justify-content:center; gap:9px; text-transform:uppercase; letter-spacing:.17em; font-size:10px; font-weight:640 }
+.voice[data-reduced=true], .voice[data-reduced=true] *, .voice[data-reduced=true] *::before {
+  animation: none !important; transition: none !important;
+}
 .voice footer {
   position:absolute; bottom:max(16px,env(safe-area-inset-bottom)); width:min(94%,1440px);
   display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted);

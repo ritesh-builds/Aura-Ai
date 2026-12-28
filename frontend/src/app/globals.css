@@ -4,10 +4,15 @@ body { font-family: "Inter Variable", Arial, sans-serif; -webkit-font-smoothing:
 button, input { font: inherit; color: inherit; border: 0; background: none; padding: 0 }
 button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px }
 button:disabled { cursor: wait }
-button, .app { transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s }
+button, .app {
+  transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s,
+              transform .2s var(--ease-out), scale .16s var(--ease-out);
+}
 button:focus-visible, .search:focus-within { outline: 3px solid var(--accent); outline-offset: 3px }
 svg { flex-shrink: 0 }
 .app {
+  --ease-out: cubic-bezier(.2,.75,.22,1);
+  --ease-slide: cubic-bezier(.22,.68,.18,1);
   --bg: #f9f9f7; --panel: white; --fg: #1b1b19; --muted: #696964; --soft:#f0f0ed; --line:#e3e3df;
   --accent: #ef5b25; --light: #fff1e8; --onAccent: white; --hero: #231a14; --radius: 21px;
   background: var(--bg); color: var(--fg); min-height: 100dvh; font-size: 14px; padding-bottom: 64px;
@@ -153,4 +158,45 @@ dd { text-align:right; margin-left:auto; overflow-wrap:anywhere }
   .filters { justify-content:flex-start }
   .filters button { padding:8px 10px; font-size:12px }
 }
-@media(prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important } }
+/* Animate the incoming surface without remounting the active chat. */
+@keyframes aura-rise {
+  from { opacity: 0; translate: 0 var(--rise, 7px) }
+}
+@keyframes aura-pop {
+  from { opacity: 0; scale: .8 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app > main:not([hidden]) { animation: aura-rise 240ms var(--ease-out) }
+  button:enabled:active { scale: .97 }
+  .card:enabled:active { scale: .99 }
+  .heroText h1, .filters, .notice { animation: aura-rise 190ms var(--ease-out) }
+  .radio { transition: background-color .17s, border-color .17s }
+  .radio svg { animation: aura-pop 190ms var(--ease-out) }
+
+  /* Native dialogs retain focus handling and their top-layer backdrop. */
+  dialog {
+    --dialog-offset: 0 10px;
+    --dialog-scale: .982;
+    opacity: 0; translate: var(--dialog-offset); scale: var(--dialog-scale);
+    transition-property: opacity, translate, scale, overlay, display;
+    transition-duration: 170ms, 240ms, 240ms, 240ms, 240ms;
+    transition-timing-function: ease, var(--ease-out), var(--ease-out), linear, linear;
+    transition-behavior: allow-discrete;
+  }
+  dialog[open] { opacity: 1; translate: 0 0; scale: 1 }
+  dialog::backdrop {
+    opacity: 0;
+    transition: opacity 180ms ease;
+    transition-property: opacity, overlay, display;
+    transition-behavior: allow-discrete;
+  }
+  dialog[open]::backdrop { opacity: 1 }
+  @starting-style {
+    dialog[open] { opacity: 0; translate: var(--dialog-offset); scale: var(--dialog-scale) }
+    dialog[open]::backdrop { opacity: 0 }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important }
+  .card:hover, .action:hover { transform: none }
+}

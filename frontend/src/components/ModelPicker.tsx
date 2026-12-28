@@ -45,10 +45,12 @@ export function MenuPanel({ label, trigger, children, className }: {
     }
   }}>
     <button type="button" ref={button} onClick={() => setOpen(value => !value)}
-      aria-label={label} title={label} aria-expanded={open} aria-controls={open ? id : undefined}>
+      aria-label={label} title={label} aria-expanded={open} aria-controls={id}>
       {trigger}
     </button>
-    {open && <div id={id} className="menuPanel" role="group" aria-label={label}>{children(close)}</div>}
+    <div id={id} className="menuPanel" role="group" aria-label={label} inert={!open} hidden={!open}>
+      {children(close)}
+    </div>
   </div>;
 }
 

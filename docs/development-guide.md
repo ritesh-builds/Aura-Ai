@@ -50,3 +50,13 @@ For the normal server command, see [Run locally](../README.md#run-locally). Befo
 Run `npm run build` from `frontend/`. With both services running, compare `GET /api/v1/models` on ports 8082 and 3000. Follow a model tag from the JSON into the card. Select another model, refresh and verify the selection persists. Search by alias and check the capability filters. Change themes and verify the same model stays selected.
 
 To exercise the retry UI without changing Ollama, run a separate frontend instance with `AURA_BACKEND_URL` set to an unused loopback port. The library should show a backend error and a retry button.
+
+## Chat recovery checks
+
+Run `mvn test` in `backend/` for the isolated H2 replay and conflict tests. In `frontend/`, run `npm run typecheck` and `node --experimental-strip-types --test tests/chatHistoryStore.test.mjs` with a Node version supporting TypeScript stripping. These frontend tests mock the network. Use the following browser checks to exercise real IndexedDB.
+
+1. Start the local backend without the MySQL profile. Send two normal messages in a new chat. Confirm a single Pending sync entry appears. Refresh the same origin and reopen that entry.
+2. Use an already configured local test database. Review pending Flyway migrations before starting the backend with the MySQL profile. Keep the page visible and idle, or choose Sync now. Check the two replies appear once and in order.
+3. Restart the backend with the same profile and database, reload the page and reopen the conversation from the sidebar. Send one more message. Confirm it stays in the original conversation.
+4. Use Temporary chat with storage unavailable. Confirm no history PUT or pending record is created for that chat. Stop a normal reply and verify only the completed turns remain after refresh.
+5. In separate tabs, continue the same saved conversation at the same revision with different prompts. A stale write must not overwrite the other reply. Check the pending branch, then reopen the saved version.

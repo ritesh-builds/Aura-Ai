@@ -2,6 +2,7 @@ package in.ritesh.aura.controller;
 
 import in.ritesh.aura.entity.Conversation;
 import in.ritesh.aura.service.HistoryService;
+import in.ritesh.aura.dto.request.HistoryActionRequest;
 import in.ritesh.aura.dto.request.HistoryRequest;
 import in.ritesh.aura.dto.response.HistoryResponse;
 import jakarta.validation.Valid;
@@ -21,7 +22,14 @@ public class HistoryController {
     }
 
     @GetMapping
-    public List<Conversation> list() { return history.list(); }
+    public List<Conversation> list(@RequestParam(defaultValue = "false") boolean includeTrashed) {
+        return history.list(includeTrashed);
+    }
+
+    @PatchMapping("/{id}")
+    public Conversation manage(@PathVariable UUID id, @Valid @RequestBody HistoryActionRequest request) {
+        return history.manage(id, request);
+    }
 
     @GetMapping("/{id}")
     public HistoryResponse read(@PathVariable UUID id) { return history.read(id); }

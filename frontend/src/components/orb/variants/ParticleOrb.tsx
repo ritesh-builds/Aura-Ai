@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { OrbProps } from "../types";
 import { createParticleFallback } from "./particleFallback";
 import { createParticleSurface } from "../../../../lib/particleSphere";
@@ -9,7 +9,7 @@ export function ParticleOrb(props: OrbProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const playback = useRef(props);
-  useEffect(() => { playback.current = props; }, [props]);
+  useLayoutEffect(() => { playback.current = props; }, [props]);
 
   useEffect(() => {
     const el = canvas.current!;
@@ -30,7 +30,12 @@ export function ParticleOrb(props: OrbProps) {
     let frame = 0;
     let elapsed = 0;
     let last = 0;
+    let nextDraw = 0;
+    let wasActive = false;
+    let releaseStart = 0;
     let previous = 0;
+    // Keep only the last visual levels. The analyser can release the mic immediately.
+    const levels = { volume: 0, bass: 0, mid: 0, treble: 0 };
     let peak = 0;
     let settled = false;
 
@@ -39,16 +44,32 @@ export function ParticleOrb(props: OrbProps) {
       const { audio, reduceMotion, state } = playback.current;
       const active = state === "listening" || state === "demo";
       if (reduceMotion && !active && settled) return;
-      const delta = now - last;
-      if (last && delta < (reduceMotion ? 90 : active && surface ? 15 : 32)) return;
-      if (last && !reduceMotion) elapsed += Math.min(delta, 70) / 1000;
+      if (active !== wasActive) {
+        if (!active) releaseStart = now;
+        wasActive = active;
+        nextDraw = 0;
+      }
+      if (now < nextDraw - 1) return;
+      const delta = last ? now - last : 0;
+      if (!reduceMotion) elapsed += Math.min(delta, 70) / 1000;
       last = now;
       settled = reduceMotion && !active;
-      // The analyser already smooths the signal. Use it directly to avoid extra lag.
-      const { volume, bass, mid, treble } = audio.current;
-      const level = active ? volume * (reduceMotion ? .13 : 1) : 0;
-      peak = active && !reduceMotion ? Math.max(level - previous, peak * Math.exp(-delta / 100)) : 0;
+
+      // Live input is already smoothed by the analyser. Ease only the release.
+      if (active) Object.assign(levels, audio.current);
+      const progress = releaseStart ? Math.min(1, (now - releaseStart) / 240) : 1;
+      const gain = active ? (reduceMotion ? .12 : 1) : reduceMotion ? 0 : (1 - progress) ** 2;
+      const level = levels.volume * gain;
+      const bass = levels.bass * gain;
+      const mid = levels.mid * gain;
+      const treble = levels.treble * gain;
+      peak = reduceMotion ? 0 : Math.max(level - previous, peak * Math.exp(-delta / 90));
       previous = level;
+
+      // Carry fractional frame time on high-refresh displays.
+      const fps = reduceMotion ? 12 : (active || gain > 0) && surface ? 60 : 30;
+      const interval = 1000 / fps;
+      nextDraw = (nextDraw && now - nextDraw < interval ? nextDraw : now) + interval;
       if (surface) surface.draw(elapsed, level, bass, mid, treble, peak);
       else drawFallback?.(elapsed, level, bass, mid, treble);
     };
@@ -58,6 +79,7 @@ export function ParticleOrb(props: OrbProps) {
       el.width = Math.max(1, Math.round(el.clientWidth * ratio));
       el.height = Math.max(1, Math.round(el.clientHeight * ratio));
       settled = false;
+      nextDraw = 0;
       last = 0;
     };
     const observer = new ResizeObserver(resize);

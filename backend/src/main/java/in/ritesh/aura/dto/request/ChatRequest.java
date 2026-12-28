@@ -1,5 +1,6 @@
 package in.ritesh.aura.dto.request;
 
+import in.ritesh.aura.enums.ResponseLanguage;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +23,15 @@ public class ChatRequest {
     private boolean extractionEnabled = true;
 
     private boolean memoryEnabled;
+    private boolean temporary;
+
+    @NotNull
+    private ResponseLanguage conversationLanguage = ResponseLanguage.DEFAULT;
+
+    public ResponseLanguage getConversationLanguage() { return conversationLanguage; }
+    public void setConversationLanguage(ResponseLanguage language) { this.conversationLanguage = language; }
+    public boolean isTemporary() { return temporary; }
+    public void setTemporary(boolean temporary) { this.temporary = temporary; }
 
     public boolean isMemoryEnabled() { return memoryEnabled; }
     public void setMemoryEnabled(boolean memoryEnabled) { this.memoryEnabled = memoryEnabled; }

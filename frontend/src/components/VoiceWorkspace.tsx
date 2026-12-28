@@ -45,7 +45,7 @@ export function VoiceWorkspace({ variant, ...selection }: Props) {
     return () => preference.removeEventListener("change", sync);
   }, []);
 
-  return <main className="voice">
+  return <main className="voice" data-reduced={reduced}>
     <ModelPicker {...selection}/>
     <VoiceStage
       visual={<OrbRenderer variant={variant} audio={audio} state={state}

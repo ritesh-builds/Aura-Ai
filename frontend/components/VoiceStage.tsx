@@ -17,8 +17,8 @@ export function VoiceStage({ visual, status, detail, active, meter, controls }: 
       <div className={styles.panel}>
         <div className={styles.level}>{meter}</div>
         <div role="status">
-          <h1 className={styles.title}>{status}</h1>
-          <p className={styles.detail}>{detail}</p>
+          <h1 key={status} className={styles.title}>{status}</h1>
+          <p key={detail} className={styles.detail}>{detail}</p>
         </div>
         <div className={styles.controls}>{controls}</div>
       </div>

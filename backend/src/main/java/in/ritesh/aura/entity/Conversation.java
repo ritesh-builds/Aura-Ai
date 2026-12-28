@@ -1,5 +1,7 @@
 package in.ritesh.aura.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import in.ritesh.aura.enums.ResponseLanguage;
 import jakarta.persistence.*;
 
 @Entity
@@ -9,6 +11,17 @@ public class Conversation {
     public String id;
     public String title;
     public long updatedAt;
+    @Column(name = "pinned_at")
+    public Long pinnedAt;
+    @Column(name = "trashed_at")
+    public Long trashedAt;
+    @JsonIgnore
+    @Column(name = "last_action_revision")
+    public Long lastActionRevision;
+    @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+    @Column(name = "response_language", length = 16, nullable = false)
+    public ResponseLanguage conversationLanguage = ResponseLanguage.DEFAULT;
     @Version
     public Long revision;
 

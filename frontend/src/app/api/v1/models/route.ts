@@ -6,7 +6,14 @@ export async function GET() {
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });
-    return Response.json(await response.json(), {
+    const data = await response.json().catch(() => null);
+    if (!data || (response.ok && !Array.isArray(data.models))) {
+      return Response.json({
+        errorCode: "INVALID_CATALOG_RESPONSE",
+        message: "Unexpected model response. Check the AURA AI backend URL.",
+      }, { status: response.ok ? 502 : response.status, headers: { "Cache-Control": "no-store" } });
+    }
+    return Response.json(data, {
       status: response.status,
       headers: { "Cache-Control": "no-store" },
     });

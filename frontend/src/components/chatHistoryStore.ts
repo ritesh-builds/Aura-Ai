@@ -1,6 +1,61 @@
-import type { ChatSummary } from "./ChatHistory";
+export type ChatSummary = {
+  id: string; title: string; revision: number; updatedAt: number;
+  pinnedAt?: number | null; trashedAt?: number | null;
+};
+export type HistoryAction = "PIN" | "UNPIN" | "RENAME" | "TRASH" | "RESTORE";
 
 export const historyUrl = "/api/v1/chat/history";
+export function partitionChats(items: ChatSummary[], query: string) {
+  const pinned: ChatSummary[] = [], active: ChatSummary[] = [], trash: ChatSummary[] = [];
+  const search = query.trim().toLowerCase();
+  for (const item of items) {
+    if (!item.title.toLowerCase().includes(search)) continue;
+    if (item.trashedAt != null) trash.push(item);
+    else if (item.pinnedAt != null) pinned.push(item);
+    else active.push(item);
+  }
+  pinned.sort((a, b) => b.pinnedAt! - a.pinnedAt!);
+  trash.sort((a, b) => b.trashedAt! - a.trashedAt!);
+  active.sort((a, b) => b.updatedAt - a.updatedAt);
+  return { pinned, active, trash };
+}
+
+export async function changeChat(item: ChatSummary, action: HistoryAction, title?: string): Promise<ChatSummary> {
+  const name = action === "RENAME" ? title?.trim() : undefined;
+  if (action === "RENAME" && (!name || name.length > 80)) throw Error("Use 1 to 80 characters.");
+  if (item.id.startsWith("pending:")) throw Error("Wait for this chat to sync.");
+  const response = await fetch(historyUrl + "/" + item.id, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, revision: item.revision, title: name }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.status === 409) throw Error("This chat changed. Reopen it before trying again.");
+  if (response.status === 404) throw Error("Chat unavailable. Check the backend and reload history.");
+  if (response.status === 400) throw Error("Invalid change. Use a single line for chat titles.");
+  if (!response.ok) throw Error("Could not confirm the change. Reload history.");
+  const updated: ChatSummary = await response.json();
+  const applied = {
+    PIN: updated.pinnedAt != null,
+    UNPIN: updated.pinnedAt == null,
+    RENAME: updated.title === name,
+    TRASH: updated.trashedAt != null,
+    RESTORE: updated.trashedAt == null,
+  }[action];
+  if (!applied || updated.id !== item.id || ![item.revision, item.revision + 1].includes(updated.revision)) {
+    throw Error("Unexpected confirmation. Reload history.");
+  }
+  return updated;
+}
+
+export const languages = {
+  DEFAULT: "Follow default", AUTO: "Auto-detect", HINGLISH: "Hinglish", HINDI: "Hindi", ENGLISH: "English",
+} as const;
+export type ResponseLanguage = keyof typeof languages;
+
+export function languageOrDefault(value: unknown): ResponseLanguage {
+  return typeof value === "string" && Object.hasOwn(languages, value) ? value as ResponseLanguage : "DEFAULT";
+}
+
 export type StoredTurn = { question: string; answer: string; model: string };
 
 // Only completed normal turns awaiting confirmation belong in this store.
@@ -12,6 +67,7 @@ export type PendingTurn = {
   title: string;
   updatedAt: number;
   turn: StoredTurn;
+  conversationLanguage?: ResponseLanguage;
   revision: number;
   replace: boolean;
   volatile?: boolean;
@@ -98,7 +154,7 @@ export async function syncHistory(rows: PendingTurn[], signal?: AbortSignal) {
         const timeout = AbortSignal.timeout(10000);
         const response = await fetch(historyUrl + "/" + chatId, {
           method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ turn, revision, replace }),
+          body: JSON.stringify({ turn, revision, replace, conversationLanguage: change.conversationLanguage }),
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
         if (response.status === 409 || response.status === 400) {

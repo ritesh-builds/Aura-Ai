@@ -1,20 +1,21 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Bookmark, ChevronDown, CircleDashed, PanelLeft, Plus, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
-import { ChatHistory, type ChatSummary, type StorageState } from "./ChatHistory";
+import { ChatHistory, type StorageState } from "./ChatHistory";
 import { ModelPicker, MenuPanel, type ModelSelection } from "./ModelPicker";
 import { ChatAnswer } from "./ChatAnswer";
-import { groupPending, historyUrl, mergeTurns, pendingSummaries, restoreTurns, stageTurn, syncHistory,
-  type PendingTurn } from "./chatHistoryStore";
+import { changeChat, type ChatSummary, type HistoryAction, groupPending, historyUrl, mergeTurns, pendingSummaries, restoreTurns, stageTurn, syncHistory,
+  languages, languageOrDefault, type ResponseLanguage, type PendingTurn } from "./chatHistoryStore";
 import { MemorySuggestions } from "./MemorySuggestions";
 
 type Fact = { key:string; content:string };
 type Turn = {
-  question:string; answer:string; model:string; error?:string;
+  question:string; answer:string; model:string; error?:string; motionId?:string;
   suggestionId?:string; source?:string; memoriesUsed?:Fact[]; memoryStatus?:"USED"|"NONE"|"UNAVAILABLE";
 };
-type Session = { turns: Turn[]; current?: ChatSummary; draft: string };
-type Job = { id:string; controller:AbortController; extraction:string; memoryEnabled:boolean };
+type Session = { language?: ResponseLanguage; turns: Turn[]; current?: ChatSummary; draft: string };
+type Job = { id:string; controller:AbortController; extraction:string; memoryEnabled:boolean;
+  conversationLanguage:ResponseLanguage; temporary:boolean };
 
 function cancel(job:Job) {
   job.controller.abort();
@@ -27,8 +28,12 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
   const response = await fetch("/api/v1/chat/stream", {
     method:"POST", headers:{"Content-Type":"application/json"},signal:job.controller.signal,
     body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history, memoryEnabled:job.memoryEnabled,
+      conversationLanguage:job.conversationLanguage, temporary:job.temporary,
       extractionEnabled:job.extraction!=="off", extractionModel:job.extraction==="off" ? undefined : job.extraction || undefined})
   });
+  if (response.status === 400) throw Error("Invalid message or chat settings. Check your input.");
+  if (response.status === 404) throw Error("Chat route unavailable. Check the backend URL.");
+  if (response.status === 409) throw Error("A reply is already running for this request.");
   if (!response.ok || !response.body) throw Error("Cannot reach chat. Check the backend and Ollama.");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
@@ -46,7 +51,10 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
         if(chunk.type==="complete") {
           turn.memoryStatus=chunk.memoryStatus;
           turn.memoriesUsed=chunk.memoriesUsed;
-          return;
+          return {
+            conversationLanguage: languageOrDefault(chunk.conversationLanguage ?? job.conversationLanguage),
+            preferenceStatus: chunk.preferenceStatus,
+          };
         }
         if(chunk.type==="error") throw Error(chunk.text);
         if(chunk.type==="token") append(chunk.text);
@@ -55,13 +63,17 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
   } finally { await reader.cancel().catch(()=>{}); }
 }
 
-export function Chat({ visible, ...selection }: ModelSelection & { visible: boolean }) {
+export function Chat({ visible, modelError, retryModels, ...selection }: ModelSelection & {
+  visible: boolean; modelError: string; retryModels: () => void;
+}) {
   const model = selection.model?.name;
   const [extraction, setExtraction] = useState("");
   const [useMemory, setUseMemory] = useState(false);
   const [temporary, setTemporary] = useState(false);
+  const [language, setLanguage] = useState<ResponseLanguage>("DEFAULT");
   const previousSession = useRef<Session | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [enteringId, setEnteringId] = useState<string>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,6 +83,7 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
   const snapshots = useRef(new Map<string, Turn[]>());
   const groups = useMemo(() => groupPending(queue), [queue]);
   const local = useMemo(() => pendingSummaries(groups), [groups]);
+  const pendingIds = useMemo(() => new Set(queue.map(row => row.chatId)), [queue]);
   const listed = useMemo(() => {
     const hidden = new Set([...groups.values()].filter(rows => !rows[0].conflict).map(rows => rows[0].chatId));
     return catalog.filter(chat => !hidden.has(chat.id));
@@ -84,6 +97,9 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  const collapseButton = useRef<HTMLButtonElement>(null);
+  const wasCollapsed = useRef(false);
   const [away, setAway] = useState(false);
   const thread = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -124,7 +140,7 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
           setNotice("Browser storage is unavailable. Keep this tab open until MySQL confirms your saves.");
         }
       }
-      const response = await fetch(historyUrl, {
+      const response = await fetch(historyUrl + "?includeTrashed=true", {
         cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
       });
       if (signal.aborted) return;
@@ -154,8 +170,11 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
     if (busy || storage === "checking") return;
     const waiting = [...groups.values()].some(rows => !rows[0].conflict);
     if (storage === "ready" && !waiting) return;
+    // A missing collection route needs a profile change. Keep pending writes recoverable.
+    if (!visible && !waiting) return;
     const retry = () => { if (!document.hidden) refresh(); };
-    const timer = window.setInterval(retry, 15000);
+    const timer = storage === "disabled" && !waiting ? undefined
+      : window.setInterval(retry, storage === "disabled" ? 60000 : 15000);
     window.addEventListener("online", retry);
     document.addEventListener("visibilitychange", retry);
     return () => {
@@ -163,9 +182,10 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
       window.removeEventListener("online", retry);
       document.removeEventListener("visibilitychange", retry);
     };
-  }, [busy, storage, groups, refresh]);
+  }, [busy, storage, groups, refresh, visible]);
 
   useEffect(() => {
+    if (!visible) setEnteringId(undefined);
     const desktop = window.matchMedia("(min-width: 901px)");
     const close = () => { drawer.current?.close(); setMobile(!desktop.matches); };
     close();
@@ -186,8 +206,10 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
   const show = useCallback((session: Session, isTemporary = false) => {
     drawer.current?.close();
     setCurrent(session.current);
+    setEnteringId(undefined);
     setTurns(session.turns);
     setDraft(session.draft);
+    setLanguage(session.language ?? "DEFAULT");
     setNotice("");
     setTemporary(isTemporary);
     if (!isTemporary) previousSession.current = null;
@@ -203,7 +225,7 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
     if (temporary) {
       show(previousSession.current ?? { turns: [], draft: "" });
     } else {
-      previousSession.current = { turns, current, draft };
+      previousSession.current = { turns, current, draft, language };
       show({ turns: [], draft: "" }, true);
     }
   }
@@ -215,7 +237,7 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
     if (waiting) {
       const snapshot = snapshots.current.get(item.id);
       const available = snapshot ?? mergeTurns([], waiting);
-      show({ current: item, turns: available, draft: "" });
+      show({ current: item, turns: available, draft: "", language: languageOrDefault(waiting.at(-1)?.conversationLanguage) });
       if (!snapshot && waiting[0].revision >= 0) {
         setNotice("Showing pending replies only. Reopen this chat after sync for the full conversation.");
       }
@@ -223,11 +245,15 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
     }
     setBusy(true);
     try {
-      const response = await fetch(historyUrl + "/" + item.id, { cache: "no-store" });
+      const response = await fetch(historyUrl + "/" + item.id, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (response.status === 404) {
+        setNotice("This chat is unavailable. Check the MySQL profile and reload history.");
+        return;
+      }
       if (!response.ok) throw Error();
       const data = await response.json();
       show({ current: { ...item, revision: data.revision },
-        turns: data.turns, draft: "" });
+        turns: data.turns, draft: "", language: languageOrDefault(data.conversationLanguage) });
       setStorage("ready");
     } catch {
       setNotice("Could not open this chat. Reload history and try again.");
@@ -240,9 +266,12 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
       id: crypto.randomUUID(), controller: new AbortController(),
       extraction: !canSave || unavailable ? "off" : extraction,
       memoryEnabled: canSave && useMemory,
+      conversationLanguage: language, temporary,
     };
     active.current = job;
-    const turn: Turn = { question, answer: "", model };
+    // Keep a stable key while tokens arrive. Motion state stays out of saved history.
+    const turn: Turn = { question, answer: "", model, motionId: job.id };
+    setEnteringId(job.id);
     const update = () => setTurns([...previous, { ...turn }]);
     setBusy(true);
     setNotice("");
@@ -250,7 +279,15 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
     if (previous === turns) setDraft("");
     update();
     try {
-      await stream(job, turn, previous, text => { turn.answer += text; update(); });
+      const completion = await stream(job, turn, previous, text => { turn.answer += text; update(); });
+      setLanguage(completion.conversationLanguage);
+      if (completion.preferenceStatus === "SAVED") {
+        setNotice("Default language saved · " + languages[completion.conversationLanguage]);
+      } else if (completion.preferenceStatus === "NOT_SAVED") {
+        setNotice("Language changed for this chat only. MySQL could not save your default.");
+      } else if (completion.preferenceStatus === "TEMPORARY") {
+        setNotice("Language changed for this temporary chat only.");
+      }
       if (!temporary) {
         setSaving(true);
         try {
@@ -262,6 +299,7 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
             title: current?.title ?? question.split("\n")[0].slice(0, 80),
             updatedAt: Date.now(),
             turn: { question, answer: turn.answer, model },
+            conversationLanguage: completion.conversationLanguage,
             revision: current?.revision ?? -1,
             replace: false,
           });
@@ -291,25 +329,67 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
     } finally { active.current = null; setBusy(false); }
   }
 
+  useLayoutEffect(() => {
+    if (wasCollapsed.current === collapsed) return;
+    wasCollapsed.current = collapsed;
+    const target = collapsed ? expandButton : collapseButton;
+    target.current?.focus({ preventScroll: true });
+  }, [collapsed]);
+
+  const manage = useCallback(async (item: ChatSummary, action: HistoryAction, title?: string) => {
+    if (busy || active.current || storage !== "ready" || (action !== "RESTORE" && pendingIds.has(item.id))) {
+      throw Error("Wait for chat history to sync.");
+    }
+    setBusy(true);
+    try {
+      const updated = await changeChat(item, action, title);
+      // The server copy can be restored even when a stale, unsynced branch needs manual review.
+      // Keep that branch separate and never replay it against the restored revision.
+      setCatalog(old => old.map(entry => entry.id === updated.id ? updated : entry));
+      const suspended = previousSession.current;
+      if (suspended?.current?.id === updated.id) {
+        if (updated.trashedAt != null) previousSession.current = { turns: [], draft: suspended.draft };
+        else if (suspended.current.revision === item.revision) suspended.current = updated;
+      }
+      if (current?.id === updated.id) {
+        if (updated.trashedAt != null) {
+          setCurrent(undefined);
+          setTurns([]);
+          setLanguage("DEFAULT");
+          setNotice("");
+        } else if (current.revision === item.revision) {
+          setCurrent(updated);
+        } else {
+          setNotice("This conversation changed in another tab. Reopen it before continuing.");
+        }
+      }
+    } catch (error) {
+      refresh();
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, current, pendingIds, refresh, storage]);
+
   // Keep the history tree stable while tokens stream or the draft changes.
-  const sidebar = useMemo(() => <ChatHistory
-    saved={listed} local={local} selected={current?.id}
+  const sidebar = useMemo(() => <ChatHistory collapseButton={collapseButton}
+    saved={listed} local={local} selected={current?.id} pendingIds={pendingIds} manage={manage}
     storage={storage} busy={busy || storage === "checking"} start={newChat} open={reopen}
     close={() => mobile ? drawer.current?.close() : setCollapsed(true)}
     refresh={refresh} atRisk={queue.some(row => row.volatile)} hasConflict={queue.some(row => row.conflict)}
-  />, [listed, local, queue, current?.id, storage, busy, newChat, reopen, mobile, refresh]);
+  />, [listed, local, queue, current?.id, storage, busy, newChat, reopen, mobile, refresh, manage, pendingIds]);
 
   const mode = temporary ? "No history or saved memories"
     : saving ? "Saving…" : checking ? "Checking MySQL…"
     : conflict ? "Sync blocked. The saved version differs or the change was rejected. Copy your reply into a new chat."
     : tabOnly ? "Not saved · Keep this tab open until MySQL reconnects"
     : localThread ? "Pending sync · Stored in this browser"
-    : storage === "disabled" ? "MySQL profile disabled · New replies will wait in this browser"
-    : storage === "offline" ? "MySQL unavailable · New replies will wait in this browser"
+    : storage === "disabled" ? "History route unavailable (404) · Check the MySQL profile. New replies will wait in this browser."
+    : storage === "offline" ? "History unavailable · Check the backend. New replies will wait in this browser."
     : current ? "Saved to MySQL" : "MySQL connected";
 
   return <main className="chat" hidden={!visible}>
-    {!mobile && !collapsed && <div className="desktopHistory">
+    {!mobile && <div className="desktopHistory" inert={collapsed} data-collapsed={collapsed}>
       {sidebar}
     </div>}
     <dialog className="historyDrawer" ref={drawer} aria-label="Chat history"
@@ -320,7 +400,8 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
       <div className="chatTop">
         <button className="chatIcon mobileHistory" aria-label="Show chat history"
           onClick={() => drawer.current?.showModal()}><PanelLeft size={19}/></button>
-        {!mobile && collapsed && <button className="chatIcon desktopHistory" aria-label="Show chat history"
+        {!mobile && <button className="chatIcon desktopHistory" aria-label="Show chat history"
+          ref={expandButton} inert={!collapsed}
           onClick={() => setCollapsed(false)}><PanelLeft size={19}/></button>}
         <ModelPicker {...selection}/>
         <button className="tempToggle" role="switch" aria-checked={temporary} disabled={busy}
@@ -332,6 +413,15 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
           {() => <>
             <strong>Chat settings</strong>
             <p>{mode}</p>
+            <label>Response language
+              <select disabled={busy} value={temporary && language === "DEFAULT" ? "AUTO" : language}
+                onChange={event => setLanguage(languageOrDefault(event.target.value))}>
+                {Object.entries(languages).map(([key, label]) => temporary && key === "DEFAULT" ? null :
+                  <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <p>{temporary ? "Applies only until you leave this temporary chat."
+              : "Applies to this chat with your next reply. To set a default, say “Remember to reply in Hinglish.”"}</p>
             <label>Use saved memories
               <input type="checkbox" disabled={!canSave} checked={canSave && useMemory}
                 onChange={event => {
@@ -352,10 +442,13 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
             </label>
           </>}
         </MenuPanel>
-        <button className="chatIcon quickNew" disabled={busy} onClick={newChat} title="New chat" aria-label="New chat">
+        <button className="chatIcon quickNew" inert={!mobile && !collapsed} disabled={busy} onClick={newChat} title="New chat" aria-label="New chat">
           <Plus size={19}/>
         </button>
       </div>
+      {modelError && <div className="chatNotice" role="alert">
+        {modelError} <button type="button" onClick={retryModels}>Refresh models</button>
+      </div>}
       {notice && <div className="chatNotice" role="status">{notice}</div>}
       <div className="thread" ref={thread} role="region" aria-label="Messages" tabIndex={0}
         onScroll={event => {
@@ -368,7 +461,8 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
           <h1>{temporary ? "Temporary chat" : "Ask AURA AI"}</h1>
           <p>{temporary ? "This chat stays out of history. It won’t read or create memories." : mode}</p>
         </section>}
-        {turns.map((t,i)=><article key={i}>
+        {turns.map((t,i)=><article key={t.motionId ?? i}
+          data-entering={enteringId && enteringId === t.motionId ? "true" : undefined}>
           <p className="question">{t.question}</p>
           <small>AURA AI · {t.model}</small>
           {t.answer ? <ChatAnswer text={t.answer}/> : !t.error && <p>Thinking…</p>}
@@ -400,10 +494,10 @@ export function Chat({ visible, ...selection }: ModelSelection & { visible: bool
                 void send();
               }
             }}/>
-          {busy
+          {busy && active.current
             ? <button key="stop" type="button" disabled={saving || !active.current} aria-label="Stop"
                 onClick={() => active.current && cancel(active.current)}><Square size={15} fill="currentColor"/></button>
-            : <button key="send" aria-label="Send" disabled={checking || conflict || !model || !draft.trim()}><ArrowUp/></button>}
+            : <button key="send" aria-label="Send" disabled={busy || checking || conflict || !model || !draft.trim()}><ArrowUp/></button>}
         </form>
         {turns.length > 0 && (!busy || saving) && <small role="status">{mode}
           {localThread && !conflict && !checking && !busy && <button type="button" onClick={refresh}>Sync now</button>}

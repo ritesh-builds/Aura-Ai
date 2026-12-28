@@ -1,5 +1,6 @@
 package in.ritesh.aura.dto.request;
 
+import in.ritesh.aura.enums.ResponseLanguage;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -18,6 +19,10 @@ public class HistoryRequest {
     private Long revision;
 
     private boolean replace;
+    private ResponseLanguage conversationLanguage;
+
+    public ResponseLanguage getConversationLanguage() { return conversationLanguage; }
+    public void setConversationLanguage(ResponseLanguage language) { this.conversationLanguage = language; }
 
     @JsonCreator
     public HistoryRequest() {}

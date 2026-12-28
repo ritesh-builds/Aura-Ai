@@ -6,6 +6,8 @@ import in.ritesh.aura.provider.AiProvider;
 import in.ritesh.aura.service.ChatService;
 import in.ritesh.aura.service.PromptBuilderService;
 import in.ritesh.aura.service.impl.DefaultChatService;
+import in.ritesh.aura.service.language.UserPreferenceService;
+import in.ritesh.aura.service.language.LanguageDecision.Scope;
 import jakarta.validation.Validation;
 import java.time.Duration;
 import java.util.*;
@@ -113,12 +115,13 @@ class ExtractionTest {
         when(provider.supports("chat")).thenReturn(true);
         var events = new ArrayList<ChatCompletedEvent>();
         var service = new DefaultChatService(provider, event -> events.add((ChatCompletedEvent) event),
-                new PromptBuilderService(Optional.empty(), 4, 1536));
+                new PromptBuilderService(Optional.empty(), 4, 1536),
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE));
         var input = new ChatRequest(UUID.randomUUID(), "chat", "I prefer Java", List.of());
-        when(provider.generate(eq(input), any())).thenReturn(Flux.error(new IllegalStateException()));
+        when(provider.generate(eq(input), any(), any())).thenReturn(Flux.error(new IllegalStateException()));
         service.stream(input).blockLast(Duration.ofSeconds(3));
         assertThat(events).isEmpty();
-        when(provider.generate(eq(input), any())).thenReturn(Flux.just("ok"));
+        when(provider.generate(eq(input), any(), any())).thenReturn(Flux.just("ok"));
         input.setId(UUID.randomUUID());
         input.setExtractionEnabled(false);
         service.stream(input).blockLast(Duration.ofSeconds(3));

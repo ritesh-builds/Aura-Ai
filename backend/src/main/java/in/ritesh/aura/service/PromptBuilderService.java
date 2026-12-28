@@ -34,7 +34,7 @@ public class PromptBuilderService {
     }
 
     public Mono<MemoryContext> context(ChatRequest input) {
-        if (!input.isMemoryEnabled()) return Mono.just(MemoryContext.empty(Status.OFF));
+        if (input.isTemporary() || !input.isMemoryEnabled()) return Mono.just(MemoryContext.empty(Status.OFF));
         if (retrieval.isEmpty()) return Mono.just(MemoryContext.empty(Status.UNAVAILABLE));
         if (MemoryRules.sensitive(input.getMessage())) return Mono.just(MemoryContext.empty(Status.NONE));
         return Mono.fromCallable(() -> fit(retrieval.get().retrieve(input.getMessage())))

@@ -1,5 +1,18 @@
 # AURA AI architecture
 
+## Response language
+
+Each stream accepts a validated `conversationLanguage` and a `temporary` flag. Older clients default to `DEFAULT` and false. The supported explicit languages are `HINGLISH`, `HINDI` and `ENGLISH`.
+
+1. `UserPreferenceService` checks the latest message for a language command. One-reply instructions override the chat for a single response. A chat instruction replaces the current selection.
+2. With no override, `DEFAULT` reads the single-user preference from MySQL. A missing or unavailable store falls back to `AUTO`, which follows the current message. Temporary chats bypass the stored default, memory lookup and extraction.
+3. `SystemPromptService` builds a fresh model-specific prompt with the resolved language on every turn. The preference survives the six-turn context limit and model switches. The language selection controls the prompt. Model compliance can vary.
+4. On success, the SSE completion event returns the continuing `conversationLanguage`. The browser sends it with the history PUT, including pending browser writes. A retry with a different language at a stale revision conflicts. Older pending rows omit this field and preserve the stored value. Reopening restores the saved choice. A temporary session keeps its language in component state only.
+
+Explicit requests such as “Remember to reply in Hinglish” can change the personal default. A short confirmation is accepted only immediately after a direct request for the same language. A bounded local classification call can suggest a chat or one-reply change for ambiguous wording. It cannot authorize a persistent default. A timeout or invalid classification keeps the previous setting.
+
+The personal default is written separately from chat history after a nonempty model response completes. The completion event includes `preferenceStatus` for explicit saves. `SAVED` confirms the write, `NOT_SAVED` keeps the change in this chat and `TEMPORARY` indicates a session-only change. History sync never replays a global preference write. Migration V3 stores the conversation setting in `conversations.response_language` and the default in `user_preferences` under `response.language`.
+
 ## Saved memory in chat
 
 Phase 4D connects the chat service to a replaceable memory retrieval strategy. The prompt builder bounds the selected context and the provider supplies it as untrusted data. The client can display the selected facts from the completion event without persisting a second copy in chat history. See [retrieval, scoring and failure handling](memory-retrieval.md).
@@ -21,13 +34,13 @@ The response contains `models`, `defaultModel` and `unavailableCount`. Embedding
 
 ## Approved memory storage
 
-On a successful stream, DefaultChatService publishes a ChatCompletedEvent with the request ID, the current user message and the model selected at send time. Set `extractionEnabled` to false to opt out or pass an optional `extractionModel` in the chat body. The selection defaults to the chat model. PersonalFactPolicy filters likely personal statements and common sensitive patterns before the listener submits work. This heuristic can miss relevant facts or select irrelevant ones.
+On a successful normal stream with extraction enabled and no language command, DefaultChatService publishes a ChatCompletedEvent with the request ID, the current user message and the model selected at send time. Set `extractionEnabled` to false to opt out or pass an optional `extractionModel` in the chat body. The selection defaults to the chat model. PersonalFactPolicy filters likely personal statements and common sensitive patterns before the listener submits work. This heuristic can miss relevant facts or select irrelevant ones.
 
 One worker accepts ten waiting jobs and defers starting while chat is busy. The 60 second budget includes queue time. Already running local inference can still compete for GPU time. Spring AI requests structured JSON. The parser accepts up to three validated, distinct suggestions quoting the supplied message. A failed check does not change the completed chat.
 
 GET `/api/v1/chat/{requestId}/suggestions` returns 204 when no job is available. Otherwise it returns a state (PENDING, READY, BUSY or FAILED) and a suggestions array. The process keeps up to 128 jobs for five minutes, deduplicated by request ID. Results are temporary and lost on restart. Only an explicit Save sends the approved fact to the memory endpoint. No extraction task writes to the database.
 
-The Spring backend exposes these loopback endpoints with the `mysql` profile and in isolated `historytest` tests. The default tab-only profile has no memory API. MemoryController delegates to MemoryService, which validates approval, content, source and revision before writing through MemoryRepository. No model calls this API.
+The Spring backend exposes these loopback endpoints with the `mysql` profile and in isolated `historytest` tests. The default profile has no memory API. MemoryController delegates to MemoryService, which validates approval, content, source and revision before writing through MemoryRepository. No model calls this API.
 
 | Method | Path | Result |
 | --- | --- | --- |
@@ -67,9 +80,11 @@ The client must obtain permission before setting `approved`. This flag cannot au
 
 ## First chat flow
 
-The optional mysql profile enables HistoryController, HistoryService and Spring Data JPA repositories. GET /api/v1/chat/history lists conversation summaries by most recent update. GET /api/v1/chat/history/{id} returns ordered turns and a revision. After a complete SSE reply the browser sends PUT to the same UUID with a turn (question, answer, model), revision (-1 for creation) and a replace flag for retry. This separate write means closing the tab before the save completes can lose that turn.
+The optional mysql profile enables HistoryController, HistoryService and Spring Data JPA repositories. GET /api/v1/chat/history lists active summaries with pinned conversations first. The sidebar requests `?includeTrashed=true` to also populate its Trash view. The response contains summaries only. GET /api/v1/chat/history/{id} returns ordered turns and a revision. After a complete SSE reply the browser stages the normal turn in IndexedDB before attempting PUT with the conversation UUID, expected revision (-1 for creation), question, answer and model. The browser keeps a separate key for pending branches. Temporary chats skip both writes. The queue excludes drafts, incomplete streams and retrieval metadata.
 
-One transaction stores the conversation and its two message rows or updates the last assistant answer on retry. Hibernate optimistic locking protects concurrent edits. A stale revision returns 409. Reopening loads the full thread while the model receives only the latest six successful pairs. The historytest profile uses an isolated H2 database in MySQL compatibility mode during tests.
+Startup, reconnect, returning to the tab and manual refresh can resume pending writes. A visible idle page checks again every 15 seconds while offline or waiting for sync. Each branch replays in revision order. A matching acknowledgement removes only its queued entry. A rejected write blocks the branch and leaves the local text available. Other branches can still sync. When browser storage is unavailable, the live tab retains unconfirmed turns in memory. Pending entries are scoped to this site's origin and browser profile.
+
+One transaction stores the conversation and its two message rows or updates the last assistant answer on retry. Hibernate optimistic locking protects concurrent edits. If the requested revision is exactly one behind, the last change was a turn, and the question, answer, model and supplied language match, the API acknowledges the existing revision without writing again. Other stale revisions return 409. Reopening loads the full thread while the model receives only the latest six successful pairs. The historytest profile uses an isolated H2 database in MySQL compatibility mode during tests.
 
 POST `/api/v1/chat/stream` accepts a UUID `id`, local `model`, `message` and `history` of up to six completed question and answer pairs. Each text field allows 16,000 characters. SSE data contains `type` (token, complete or error) and `text`. POST `/api/v1/chat/{id}/stop` signals cancellation. The browser excludes failed and stopped turns from context.
 
@@ -86,7 +101,7 @@ Ollama on localhost:11434
 Streamed answer back to the browser
 ```
 
-The browser calls the Next.js proxy. ChatController maps service events to SSE. DefaultChatService validates history, manages cancellation and applies timeouts. GlobalExceptionHandler maps invalid requests to 400 and duplicate IDs to 409. Failures during generation use SSE error events. OllamaProvider checks the local catalog and builds prompts. ChatBootstrap configures the shared Spring AI client and system prompt without loading a model at startup. To switch providers, supply one AiProvider bean and its client configuration.
+The browser calls the Next.js proxy. ChatController maps service events to SSE. DefaultChatService validates history, manages cancellation and applies timeouts. GlobalExceptionHandler maps invalid requests to 400 and duplicate IDs to 409. Failures during generation use SSE error events. OllamaProvider checks the local catalog and builds prompts. ChatBootstrap configures the shared Spring AI client without loading a model at startup. OllamaProvider supplies the system prompt for each chat request. To switch providers, supply one AiProvider bean and its client configuration.
 
 ## Module boundaries
 
@@ -128,3 +143,18 @@ To add a visual style, implement `OrbProps` under `frontend/src/components/orb/v
 ## Future voice commands
 
 Add an editable Hinglish transcript before routing commands. For an optional always-listening mode, keep wake-word detection on the laptop, show the live microphone state and provide a persistent mute switch. Discard pre-activation audio locally. Verify the local speech recognizer with mixed Hindi and English before enabling automatic routing. A wake word initiates listening only. Sensitive actions still require explicit review.
+
+## Chat management
+
+The sidebar uses `PATCH /api/v1/chat/history/{id}` through the same loopback proxy as the history API. Each request includes the current numeric `revision` plus an `action`. The backend returns the updated summary. Use the returned revision for subsequent edits and turns.
+
+| Action | Result |
+| --- | --- |
+| PIN or UNPIN | Set or clear the pin timestamp. The most recently pinned chat appears first. |
+| RENAME | Set the trimmed, single-line `title` (1 to 80 characters). |
+| TRASH | Hide the chat from normal history and prevent reading or appending turns until restored. |
+| RESTORE | Show the original conversation again with its messages, language and previous pin. |
+
+Migration V4 adds nullable timestamps and a marker for the last metadata revision. Existing conversations start active and unpinned. Edits preserve the message activity timestamp. The revision marker prevents a stale append with identical text from being mistaken for a successful replay after an edit.
+
+Invalid actions and titles return 400. Missing chats and reads of trashed chats return 404. Stale revisions, changes to trashed chats other than restore, and restoring active chats return 409. No mutation retries automatically. Pending turns use their own sync queue. Trash has no automatic purge and retains approved memories separately.

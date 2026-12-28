@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, AudioLines, Box, Brain, Check, CircleAlert, CircleHelp, Copy,
   Eye, HardDrive, Layers3, LoaderCircle, Mountain, RefreshCw, Search, SlidersHorizontal,
   SquareStack, Wrench, X, Palette, LayoutGrid, type LucideIcon } from "lucide-react";
@@ -59,6 +59,7 @@ export default function Workspace() {
   const [view, setView] = useState<View>("voice");
   const library = view === "models";
   const chat = view === "chat";
+  const tabs = useRef<HTMLElement>(null);
   const appearance = useRef<HTMLDialogElement>(null);
   const [catalog, setCatalog] = useState<Catalog>();
   const [selected, setSelected] = useState<string | null>(null);
@@ -67,8 +68,26 @@ export default function Workspace() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const [chatOpened, setChatOpened] = useState(false);
   const [filter, setFilter] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+
+  // The tab labels have different widths and can change when the font loads.
+  useLayoutEffect(() => {
+    const nav = tabs.current;
+    const selected = nav?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!nav || !selected) return;
+    const alignIndicator = () => {
+      nav.style.setProperty("--tab-x", selected.offsetLeft + "px");
+      nav.style.setProperty("--tab-width", selected.offsetWidth + "px");
+      nav.dataset.indicator = "ready";
+    };
+    alignIndicator();
+    const observer = new ResizeObserver(alignIndicator);
+    observer.observe(nav);
+    nav.querySelectorAll("button").forEach(button => observer.observe(button));
+    return () => observer.disconnect();
+  }, [view]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -78,6 +97,7 @@ export default function Workspace() {
     setTheme(themes.find(t => t.id === requested)?.id ?? "ink");
     const initial = params.get("view");
     if (initial === "chat" || initial === "models" || initial === "memories") setView(initial);
+    if (initial === "chat") setChatOpened(true);
     setSelected(localStorage.getItem("aura.model"));
   }, []);
 
@@ -96,6 +116,19 @@ export default function Workspace() {
     return () => request.abort();
   }, [revision]);
 
+  useEffect(() => {
+    if (!error || loading) return;
+    const reconnect = () => { if (!document.hidden) setRevision(r => r + 1); };
+    const timer = window.setTimeout(reconnect, 15000);
+    window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", reconnect);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", reconnect);
+    };
+  }, [error, loading]);
+
   const active = catalog && resolveModel(catalog, selected);
   const all = catalog?.models ?? [];
   const visible = all.filter(m => matches(m, query) && (!filter || m.capabilities.includes(filter)));
@@ -110,6 +143,7 @@ export default function Workspace() {
   const selection = { model: active, models: all, selectModel, openModels: () => navigate("models") };
 
   function navigate(next: View) {
+    if (next === "chat") setChatOpened(true);
     setView(next);
     const url = new URL(location.href);
     if (next !== "voice") url.searchParams.set("view", next);
@@ -125,7 +159,7 @@ export default function Workspace() {
             <path fill="currentColor" d="M0 30 16 2h8L8 30zm13 0L25 9l14 21h-9l-5-8-4 8Z"/>
           </svg>AURA <span>AI</span>
         </div>
-        <nav className="views" aria-label="Workspace">
+        <nav ref={tabs} className="views" aria-label="Workspace">
           <button aria-pressed={view === "voice"} onClick={() => navigate("voice")}><AudioLines size={16}/> Voice</button>
           <button aria-pressed={chat} onClick={() => navigate("chat")}><MessageCircle size={16}/> Chat</button>
           <button aria-pressed={library} onClick={() => navigate("models")}><LayoutGrid size={15}/> Models</button>
@@ -168,7 +202,7 @@ export default function Workspace() {
         </dialog>
         <div className="connection">
           <span role="status" className={loading ? "pending" : error ? "offline" : ""}><i/>{status}</span>
-          {library && <button className="icon" aria-label="Refresh models" title="Refresh models" disabled={loading} onClick={retry}>
+          {(library || error || (!loading && !all.length)) && <button className="icon" aria-label="Refresh models" title={error || "Refresh models"} disabled={loading} onClick={retry}>
             <RefreshCw size={17} className={loading ? "spin" : ""}/>
           </button>}
           <button className="icon" aria-label="Appearance" title="Appearance" onClick={() => appearance.current?.showModal()}>
@@ -178,7 +212,7 @@ export default function Workspace() {
       </div>
     </header>
 
-    <Chat visible={chat} {...selection}/>
+    {chatOpened && <Chat visible={chat} {...selection} modelError={error} retryModels={retry}/>}
     {view === "memories" ? <Memories/> : chat ? null : !library ? <VoiceWorkspace variant={orb} {...selection}/> :
     <main className="wrap">
       <section className="hero" aria-live="polite">
@@ -186,7 +220,7 @@ export default function Workspace() {
         <div className="heroText">
           <div className="kicker"><Box size={16}/>{active ? "Selected model" : "Local workspace"}</div>
           {active ? <>
-            <h1><ModelName model={active}/></h1>
+            <h1 key={active.name}><ModelName model={active}/></h1>
             <div className="stats">
               <span><HardDrive/>{storageSize(active)}</span>
               {active.contextLength && <span><SquareStack/>{contextSize(active)} context</span>}

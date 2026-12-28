@@ -147,11 +147,11 @@ export function Memories() {
       const params = new URLSearchParams({ status, sort, page: String(page), q: query.trim() });
       if (type) params.set("type", type);
       try {
-        const response = await fetch(endpoint + "?" + params, { cache: "no-store", signal: controller.signal });
+        const response = await fetch(endpoint + "?" + params, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) });
         if (controller.signal.aborted) return;
         if (response.status === 404) {
           setData(undefined);
-          setError("Memory storage is unavailable. Check the backend’s MySQL profile and migrations.");
+          setError("Memory route unavailable (404). Check the backend URL and MySQL profile.");
         } else {
           if (!response.ok) throw Error();
           const result: Result = await response.json();

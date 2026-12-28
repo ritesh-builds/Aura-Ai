@@ -1,16 +1,22 @@
 import { backend } from "../../backend";
 
 export async function GET(request: Request) {
-  const path = new URL(request.url).pathname;
+  const incoming = new URL(request.url);
+  const path = incoming.pathname;
   const history = /^\/api\/v1\/chat\/history(\/[a-f0-9-]{36})?$/.test(path);
   const suggestions = /^\/api\/v1\/chat\/[a-f0-9-]{36}\/suggestions$/.test(path);
-  if ((!history && !suggestions) || (request.method === "PUT" && (suggestions || path.endsWith("history"))))
+  const write = request.method === "PUT" || request.method === "PATCH";
+  if ((!history && !suggestions) || (write && (suggestions || path.endsWith("history"))))
     return new Response(null,{status:404});
   try {
-    const result = await fetch(new URL(path,backend), {
+    const target = new URL(path, backend);
+    if (path === "/api/v1/chat/history" && incoming.searchParams.get("includeTrashed") === "true") {
+      target.searchParams.set("includeTrashed", "true");
+    }
+    const result = await fetch(target, {
       method: request.method, cache:"no-store", signal:request.signal,
       headers:{"Content-Type":"application/json"},
-      body: request.method==="PUT" ? await request.text() : undefined,
+      body: write ? await request.text() : undefined,
     });
     return new Response(result.ok ? result.body : null, {status:result.status,
       headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -18,6 +24,7 @@ export async function GET(request: Request) {
 }
 
 export const PUT = GET;
+export const PATCH = GET;
 
 export async function POST(request: Request) {
   const path = new URL(request.url).pathname;
