@@ -1,8 +1,12 @@
-# AURA architecture
+# AURA AI architecture
+
+## Saved memory in chat
+
+Phase 4D connects the chat service to a replaceable memory retrieval strategy. The prompt builder bounds the selected context and the provider supplies it as untrusted data. The client can display the selected facts from the completion event without persisting a second copy in chat history. See [retrieval, scoring and failure handling](memory-retrieval.md).
 
 ## Phase 2A model discovery
 
-Jarvis is a layered Spring Boot modular monolith. Its entry point is `in.ritesh.jarvis.JarvisApplication`. The Next.js route handler forwards the catalog request to Spring on loopback. The browser needs no cross-origin permissions.
+AURA AI is a layered Spring Boot modular monolith. Its entry point is `in.ritesh.aura.AuraAiApplication`. The Next.js route handler forwards the catalog request to Spring on loopback. The browser needs no cross-origin permissions.
 
 ```text
 Next.js library → GET /api/v1/models → ModelController → ModelService
@@ -73,7 +77,7 @@ POST `/api/v1/chat/stream` accepts a UUID `id`, local `model`, `message` and `hi
 Next.js chat UI
     | POST /api/v1/chat/stream with a streamed response via Next.js
     v
-Jarvis on 127.0.0.1:8082
+AURA AI on 127.0.0.1:8082
     | ChatController -> ChatService -> AiProvider -> OllamaProvider -> Spring AI ChatClient
     v
 Ollama on localhost:11434
@@ -117,7 +121,7 @@ The browser owns this path. The model selector has no access to microphone data.
 
 The analyzer maps RMS amplitude from -63 to -17 dBFS into a normalized volume and averages three frequency bands. The envelope uses a 12 ms attack and 62 ms release. The meter and sphere read the same mutable ref without updating React state on every frame. Reduce motion freezes ambient rotation and attenuates live deformation.
 
-Particle Orb generates a projected hemisphere and scattered white points in two WebGL 2 draws. The vertex shader uses the point index to generate positions, with no per-frame geometry uploads. Bass expands the shell, mids deform the surface and treble moves the loose points. If context creation or shader linking fails, or the context is lost, Canvas 2D renders the dotted sphere using the same contour profile and audio session.
+Particle Orb uploads a seeded sphere once and draws the points in a single WebGL pass. Bass and mids drive local ripples, while treble and sudden volume changes lift scattered points along the rim. The radius has no global breathing cycle. On GPU failure the renderer switches to a fresh Canvas 2D surface without restarting the audio session.
 
 To add a visual style, implement `OrbProps` under `frontend/src/components/orb/variants/` and register a label and renderer in `OrbRenderer.tsx`. Appearance shows a selector only when more than one renderer is registered. The old Neural Orb source is retained but unregistered. Keep microphone ownership in `useAudioAnalyzer` so changing renderers never requests a new stream.
 

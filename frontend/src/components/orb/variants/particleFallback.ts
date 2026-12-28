@@ -1,5 +1,3 @@
-import { contourProfile } from "./particleShaders";
-
 // Precompute the projected grid once. Fewer points keep the software path light.
 export function createParticleFallback(el: HTMLCanvasElement) {
   const ctx = el.getContext("2d");
@@ -13,14 +11,10 @@ export function createParticleFallback(el: HTMLCanvasElement) {
     const ring = Math.sin(angle);
     const rim = Math.exp(-16 * z * z);
     const seed = Math.abs(Math.sin(i * 117.3) * 4511) % 1;
-    const position = (a / (Math.PI * 2) + 1) * contourProfile.length;
-    const start = Math.floor(position);
-    const u = position - start;
-    const profile = contourProfile[start % 32] * (1 - u) + contourProfile[(start + 1) % 32] * u;
     return {
       x: Math.cos(a) * ring, y: Math.sin(a) * ring,
       phase: 5 * a + 4 * z, detail: 17 * a - 9 * z,
-      radius: profile + (seed ** 6 - .15) * .14 * rim,
+      radius: 1 + (seed ** 6 - .15) * .11 * rim,
       alpha: (.06 + .125 * ring + .58 * rim) * (.32 + seed),
     };
   });
@@ -31,13 +25,15 @@ export function createParticleFallback(el: HTMLCanvasElement) {
     ctx.fillStyle = "white";
     ctx.globalCompositeOperation = "lighter";
     const dot = el.height * .005 * (1 + .2 * level);
-    const expansion = level * (.156 + .051 * bass) + .004 * Math.sin(t);
     for (const p of points) {
-      const wave = Math.sin(p.phase + t) * (.014 + level * (.069 + .114 * mid))
+      const wave = Math.sin(p.phase + t * 0.5) * (.014 + level * (.045 + .04 * mid))
+                 + Math.sin(p.phase * 0.6 - t * 2.4) * level * .044 * bass
                  + Math.sin(p.detail - t) * (.016 + high * level * .036);
-      const r = el.height * .36 * Math.min(1.36, p.radius + expansion + wave);
+      const r = Math.min(el.width, el.height) * .385 * Math.min(1.28, p.radius + wave);
       ctx.globalAlpha = Math.min(1, p.alpha * (1 + .72 * level));
-      ctx.fillRect(r * p.x - dot / 2, r * p.y - dot / 2, dot, dot);
+      ctx.beginPath();
+      ctx.arc(r * p.x, r * p.y, dot / 2, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   };

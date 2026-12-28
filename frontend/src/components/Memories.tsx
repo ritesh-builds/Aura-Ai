@@ -91,7 +91,7 @@ function MemoryDialog({ command, close, done }: {
             pattern="[a-zA-Z][a-zA-Z0-9]*([._\-][a-zA-Z0-9]+)*" placeholder="user.language"
             title="Start with a letter. Separate words with dots, hyphens or underscores."/>
         </label>
-        <label>What should AURA remember?
+        <label>What should AURA AI remember?
           <textarea name="content" required maxLength={2000} rows={4} defaultValue={item?.content}
             placeholder="I prefer short replies in Hinglish."/>
         </label>

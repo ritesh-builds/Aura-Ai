@@ -1,4 +1,4 @@
-# AURA application guardrails
+# AURA AI application guardrails
 
 The [workspace policy](../.agents/rules/guardrails.md) governs development tools. This document describes application behavior and planned checks. It does not grant permissions.
 

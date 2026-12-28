@@ -1,4 +1,6 @@
-# AURA roadmap
+# AURA AI roadmap
+
+**Phase 4D implemented**. Chat can now retrieve approved active facts, rank them locally and disclose which facts were sent per reply. The [manual checks](memory-retrieval.md#quick-manual-check) cover retrieval on, retrieval off and archived facts. Future scaling work can measure query latency and recall against this baseline.
 
 Deliver one working feature at a time. From Phase 2, pair the backend contract with its frontend and failure states.
 
@@ -6,7 +8,7 @@ Deliver one working feature at a time. From Phase 2, pair the backend contract w
 | --- | --- | --- |
 | 1. Bootstrap | Spring MVC, Spring AI and local Ollama settings | Package an executable JAR and start the Spring context without pulling models |
 | 2A. Model library | Local model selection, metadata, themes and retry | Filter embedding models, group aliases and remember the selected tag |
-| 2B.1. Neural Orb | Ink workspace, pluggable visualizer, Web Audio and silent demo | Demo needs no device, live input moves the orb and stop releases the track |
+| 2B.1. Particle Orb | Ink workspace, pluggable visualizer, Web Audio and silent demo | Demo needs no device, live input moves the orb and stop releases the track |
 | 2B.2. Chat (implemented) | Next.js chat, streaming replies, Stop and retry | First text renders before completion, Stop cancels upstream work and unavailable Ollama produces a useful error |
 | 2C. Voice input | Local speech recognition and editable transcripts | Test Hinglish commands and confirm microphone access can be revoked |
 | 3A. History | Optional MySQL storage, Flyway and history selector | H2 tests cover reopen, continuation and retry |

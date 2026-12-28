@@ -3,30 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { OrbProps } from "../types";
 import { createParticleFallback } from "./particleFallback";
-import { particleFragment, particleVertex } from "./particleShaders";
-
-function createProgram(gl: WebGL2RenderingContext) {
-  const program = gl.createProgram();
-  if (!program) return null;
-  for (const [type, source] of [[gl.VERTEX_SHADER, particleVertex], [gl.FRAGMENT_SHADER, particleFragment]] as const) {
-    const shader = gl.createShader(type);
-    if (!shader) {
-      gl.deleteProgram(program);
-      return null;
-    }
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.warn("Particle renderer could not link", gl.getProgramInfoLog(program));
-    gl.deleteProgram(program);
-    return null;
-  }
-  return program;
-}
+import { createParticleSurface } from "../../../../lib/particleSphere";
 
 export function ParticleOrb(props: OrbProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -36,26 +13,25 @@ export function ParticleOrb(props: OrbProps) {
 
   useEffect(() => {
     const el = canvas.current!;
-    const gl = failed ? null : el.getContext("webgl2", { alpha: true, depth: false, antialias: false });
-    const program = gl && createProgram(gl);
-    if (!failed && (!gl || !program)) {
-      setFailed(true);
-      return;
+    const gl = failed ? null : el.getContext("webgl", { alpha: false, depth: false, antialias: false });
+    let surface: ReturnType<typeof createParticleSurface> | undefined;
+    if (!failed) {
+      try {
+        if (gl) surface = createParticleSurface(gl);
+      } catch {
+        // A fresh canvas below can still render if the GPU rejects the shaders.
+      }
+      if (!surface) {
+        setFailed(true);
+        return;
+      }
     }
     const drawFallback = failed ? createParticleFallback(el) : null;
-    const uniform = (name: string) => gl && program && gl.getUniformLocation(program, name);
-    const viewport = uniform("viewport");
-    const time = uniform("time");
-    const sound = uniform("sound");
-    const layer = uniform("layer");
-    if (gl && program) {
-      gl.useProgram(program);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-    }
     let frame = 0;
     let elapsed = 0;
     let last = 0;
+    let previous = 0;
+    let peak = 0;
     let settled = false;
 
     const render = (now: number) => {
@@ -64,32 +40,23 @@ export function ParticleOrb(props: OrbProps) {
       const active = state === "listening" || state === "demo";
       if (reduceMotion && !active && settled) return;
       const delta = now - last;
-      if (last && delta < (reduceMotion ? 90 : active ? 15 : 32)) return;
+      if (last && delta < (reduceMotion ? 90 : active && surface ? 15 : 32)) return;
       if (last && !reduceMotion) elapsed += Math.min(delta, 70) / 1000;
       last = now;
       settled = reduceMotion && !active;
+      // The analyser already smooths the signal. Use it directly to avoid extra lag.
       const { volume, bass, mid, treble } = audio.current;
-      const level = volume * (reduceMotion ? .13 : 1);
-      if (!gl) {
-        drawFallback?.(elapsed, level, bass, mid, treble);
-        return;
-      }
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform1f(time, elapsed);
-      gl.uniform4f(sound, level, level * bass, level * mid, level * treble);
-      gl.uniform1i(layer, 0);
-      gl.drawArrays(gl.POINTS, 0, 119 * 119);
-      gl.uniform1i(layer, 1);
-      gl.drawArrays(gl.POINTS, 0, 282 * 11);
+      const level = active ? volume * (reduceMotion ? .13 : 1) : 0;
+      peak = active && !reduceMotion ? Math.max(level - previous, peak * Math.exp(-delta / 100)) : 0;
+      previous = level;
+      if (surface) surface.draw(elapsed, level, bass, mid, treble, peak);
+      else drawFallback?.(elapsed, level, bass, mid, treble);
     };
 
     const resize = () => {
-      // Supersample the tiny dots even on standard-density laptop displays.
-      const ratio = 2;
-      el.width = Math.round(el.clientWidth * ratio);
-      el.height = Math.round(el.clientHeight * ratio);
-      gl?.viewport(0, 0, el.width, el.height);
-      gl?.uniform2f(viewport, el.width, el.height);
+      const ratio = Math.min(2, 1536 / Math.max(1, el.clientWidth, el.clientHeight));
+      el.width = Math.max(1, Math.round(el.clientWidth * ratio));
+      el.height = Math.max(1, Math.round(el.clientHeight * ratio));
       settled = false;
       last = 0;
     };
@@ -103,7 +70,7 @@ export function ParticleOrb(props: OrbProps) {
       cancelAnimationFrame(frame);
       observer.disconnect();
       el.removeEventListener("webglcontextlost", fallback);
-      if (gl && program) gl.deleteProgram(program);
+      surface?.dispose();
     };
   }, [failed]);
 

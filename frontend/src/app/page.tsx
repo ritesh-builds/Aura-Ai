@@ -116,7 +116,7 @@ export default function Workspace() {
         <div className="brand">
           <svg width="36" height="32" viewBox="0 0 40 32" aria-hidden>
             <path fill="currentColor" d="M0 30 16 2h8L8 30zm13 0L25 9l14 21h-9l-5-8-4 8Z"/>
-          </svg>AURA
+          </svg>AURA <span>AI</span>
         </div>
         <nav className="views" aria-label="Workspace">
           <button aria-pressed={view === "voice"} onClick={() => navigate("voice")}><AudioLines size={16}/> Voice</button>

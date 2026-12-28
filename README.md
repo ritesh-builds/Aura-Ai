@@ -1,10 +1,12 @@
-# AURA
+# AURA AI
+
+**Phase 4D** supports [saved memory in chat](docs/memory-retrieval.md). With storage enabled, use **Memory** to include relevant approved facts in the next reply. **Memory extraction** controls suggestions separately. Expand **Memories used** to see the facts supplied to the model.
 
 ## Phase 4B · Memory suggestions
 
 Open Chat and set **Memory extraction** to **Follow chat model**, an installed local model, or **Off**. The selection lives in the browser and applies to the next message. An unavailable selection disables extraction until the model returns or you switch it.
 
-After a successful reply, AURA checks the latest user message for personal statements. Review suggested quotes before choosing **Save** or **Dismiss**. Save requires a saved conversation and the memory migration. Dismiss hides the suggestion locally. Refreshing or switching conversations clears the cards. The original conversation follows its own history settings. Saved memories are not yet included in future prompts.
+After a successful reply, AURA AI checks the latest user message for personal statements. Review suggested quotes before choosing **Save** or **Dismiss**. Save requires a saved conversation and the memory migration. Dismiss hides the suggestion locally. Refreshing or switching conversations clears the cards. The original conversation follows its own history settings. The Memory switch controls whether approved facts are eligible for later prompts.
 
 ## Phase 4A · Approved memories
 
@@ -26,13 +28,13 @@ Messages are stored as plain text. Keep this single-user API on loopback. A save
 
 Open [Chat](http://127.0.0.1:3000/?view=chat) and select a local model. Enter sends, Shift+Enter adds a line. Stop interrupts a reply and Retry replaces the latest response. New chat or refreshing clears the in-memory conversation.
 
-A local-first personal AI platform. **Jarvis** is the Maven application that runs the Spring Boot backend. AURA is the product name.
+AURA AI is a local-first personal AI platform with a Next.js frontend and a Spring Boot backend. Maven builds the backend as `aura-ai`.
 
 ## Phase 2B.1 · Voice visualizations
 
 Open **Voice** for a real-time audio visualization. **Try demo** uses synthetic levels without requesting a microphone. **Start listening** asks for microphone access and analyzes audio in the browser. Stop with the button or Escape. Switching to Models or hiding the tab also releases the microphone.
 
-The [Particle Orb](http://127.0.0.1:3000/?theme=ink&orb=particle) renders a white dotted sphere on black using native WebGL 2. Canvas 2D draws the same style when WebGL is unavailable. Old Neural Orb links and saved selections also resolve to Particle Orb. Use the palette button to change the theme.
+The [Particle Orb](http://127.0.0.1:3000/?theme=ink&orb=particle) renders a white dotted sphere on black using native WebGL. Voice changes local waves and highlights while the sphere keeps a steady overall size. Canvas 2D draws the same style when WebGL is unavailable. Old Neural Orb links and saved selections also resolve to Particle Orb. Use the palette button to change the theme.
 
 The browser remembers the selected model and theme. While listening, the mic input meter shows the same volume envelope that drives particle movement. Visualization runs independently of Ollama and does not record, upload or transcribe audio. Voice commands are planned.
 
@@ -45,13 +47,13 @@ From the repository root in PowerShell, run the following.
 ```powershell
 Set-Location backend
 mvn package
-java -jar target/jarvis-0.2.0.jar --server.port=8082
+java -jar target/aura-ai-0.2.0.jar --server.port=8082
 ```
 
-Look for the Tomcat port and `Started JarvisApplication` in the startup log. For a configuration check that exits on its own, use the following command from `backend/`.
+Look for the Tomcat port and `Started AuraAiApplication` in the startup log. For a configuration check that exits on its own, use the following command from `backend/`.
 
 ```powershell
-java -jar target/jarvis-0.2.0.jar --spring.main.web-application-type=none
+java -jar target/aura-ai-0.2.0.jar --spring.main.web-application-type=none
 ```
 
 This check starts the Spring context without serving HTTP or generating a response. Keep the normal server running for the UI.
@@ -64,7 +66,7 @@ npm ci
 npm run dev
 ```
 
-Open [AURA](http://127.0.0.1:3000/) or compare [Ink](http://127.0.0.1:3000/?theme=ink), [Dune](http://127.0.0.1:3000/?theme=dune) and [Pulse](http://127.0.0.1:3000/?theme=pulse). Start local Ollama to populate the [model library](http://127.0.0.1:3000/?view=models). Click a model card to select it. Use **Model details** to see aliases and the advertised maximum context size.
+Open [AURA AI](http://127.0.0.1:3000/) or compare [Ink](http://127.0.0.1:3000/?theme=ink), [Dune](http://127.0.0.1:3000/?theme=dune) and [Pulse](http://127.0.0.1:3000/?theme=pulse). Start local Ollama to populate the [model library](http://127.0.0.1:3000/?view=models). Click a model card to select it. Use **Model details** to see aliases and the advertised maximum context size.
 
 ## Configuration
 

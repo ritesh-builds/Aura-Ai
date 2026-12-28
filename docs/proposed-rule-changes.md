@@ -6,18 +6,18 @@
 
 ```diff
 -# My Todo agent instructions
-+# AURA agent instructions
++# AURA AI agent instructions
 ```
 
 ## .agents/rules/general-rules.md
 
 ```diff
 -# My Todo agent rules
-+# AURA agent rules
++# AURA AI agent rules
 
 -- My Todo is a private, multi-user task manager using Next.js, Spring Boot and MySQL.
 -- The optional planning assistant is restricted to the owner. Keep model providers interchangeable.
-+- AURA is a local-first personal AI platform with a Next.js frontend and a Spring Boot modular monolith named Jarvis.
++- AURA AI is a local-first personal AI platform with a Next.js frontend and a Spring Boot modular monolith packaged as `aura-ai`.
 +- Keep model providers interchangeable. Use local Ollama by default. Plan local MySQL storage and optional Pinecone retrieval with explicit cloud opt-in.
 ```
 
@@ -25,14 +25,14 @@
 
 ```diff
 -- Operations are strictly confined to the project directory: the My Todo workspace containing this policy. Resolve the root from the parent of the `.agents` directory.
-+- Operations are strictly confined to the project directory: the AURA workspace containing this policy. Resolve the root from the parent of the `.agents` directory.
++- Operations are strictly confined to the project directory: the AURA AI workspace containing this policy. Resolve the root from the parent of the `.agents` directory.
 ```
 
 ## .agents/README.md
 
 ```diff
 -# My Todo agent guard
-+# AURA agent guard
++# AURA AI agent guard
 ```
 
 ## Review boundary

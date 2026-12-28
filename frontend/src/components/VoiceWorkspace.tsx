@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LockKeyhole, Mic, Pause, Play, Square, Waves } from "lucide-react";
+import { ChevronDown, LockKeyhole, Mic, Pause, Play, Square } from "lucide-react";
 import { useAudioAnalyzer } from "../hooks/useAudioAnalyzer";
-import { OrbRenderer, orbRegistry, type OrbVariant } from "./orb/OrbRenderer";
+import { OrbRenderer, type OrbVariant } from "./orb/OrbRenderer";
 import { displayName, type Model } from "../app/models";
 import { Mark } from "../app/artwork";
+import { VoiceStage } from "../../components/VoiceStage";
 import type { OrbProps } from "./orb/types";
 
 const titles = {
@@ -56,30 +57,27 @@ export function VoiceWorkspace({ model, variant, openModels }: Props) {
       <span>{name ? [name.name, name.variant].filter(Boolean).join(" ") : "Choose model"}</span>
       <ChevronDown size={15}/>
     </button>
-    <div className="orbStage">
-      <OrbRenderer variant={variant} audio={audio} state={state}
-        reduceMotion={reduced} color="#ffffff"/>
-    </div>
-    <div className="voiceText" role="status">
-      {preview || state === "listening"
-        ? <InputLevel audio={audio} preview={preview}/>
-        : <div className="orbLabel"><Waves size={15}/> {orbRegistry[variant].label}</div>}
-      <h1>{titles[state]}</h1>
-      <p>{error || (preview ? "Simulated audio. Your microphone is off."
-        : state === "requesting" ? "Check your browser’s permission prompt."
-        : mic ? "Speak or hum to move the orb. Press Esc to stop."
-        : "Start your mic to see the orb react to your voice.")}</p>
-    </div>
-    <div className="voiceControls">
-      <button className="micAction" onClick={mic ? stop : listen}>
-        {mic ? <Square size={15} fill="currentColor"/> : <Mic size={18}/>}
-        {mic ? state === "requesting" ? "Cancel" : "Stop listening" : "Start listening"}
-      </button>
-      <button className="demoAction" onClick={preview ? stop : demo}>
-        {preview ? <Square size={15} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}
-        {preview ? "Stop demo" : "Try demo"}
-      </button>
-    </div>
+    <VoiceStage
+      visual={<OrbRenderer variant={variant} audio={audio} state={state}
+        reduceMotion={reduced} color="#ffffff"/>}
+      status={titles[state]}
+      active={state === "listening" || preview}
+      detail={error || (preview ? "Simulated input · Microphone off"
+        : state === "requesting" ? "Allow access in your browser to start."
+        : mic ? "Press Esc to stop listening."
+        : "Watch the particles respond to your voice.")}
+      meter={preview || state === "listening" ? <InputLevel audio={audio} preview={preview}/> : null}
+      controls={<>
+        <button className="micAction" onClick={mic ? stop : listen}>
+          {mic ? <Square size={15} fill="currentColor"/> : <Mic size={18}/>}
+          {mic ? state === "requesting" ? "Cancel" : "Stop listening" : "Start listening"}
+        </button>
+        <button className="demoAction" onClick={preview ? stop : demo}>
+          {preview ? <Square size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
+          {preview ? "Stop demo" : "Try demo"}
+        </button>
+      </>}
+    />
     <footer>
       <span><LockKeyhole size={14}/> Audio stays on this device</span>
       <button onClick={() => setReduced(value => !value)} aria-pressed={reduced}>

@@ -2,7 +2,7 @@
 
 | Component | Current choice | Reason |
 | --- | --- | --- |
-| Build | Maven, executable JAR, `in.ritesh:jarvis` | Single backend artifact |
+| Build | Maven, executable JAR, `in.ritesh:aura-ai` | Single backend artifact |
 | Java | Release 21 | Build with JDK 21 or a supported newer JDK, including JDK 25 |
 | Spring Boot | 4.1.3 | Manages web dependencies and packaging |
 | Spring Web | `spring-boot-starter-webmvc` | Servlet-based REST and streaming endpoints |

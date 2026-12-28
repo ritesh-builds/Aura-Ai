@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Square, Plus, ChevronDown } from "lucide-react";
+import { ArrowUp, Square, Plus, ChevronDown, Bookmark } from "lucide-react";
 import { MemorySuggestions } from "./MemorySuggestions";
 
-type Turn = { question:string; answer:string; model:string; error?:string; saved?:boolean; suggestionId?:string; source?:string };
+type Fact = { key:string; content:string };
+type Turn = {
+  question:string; answer:string; model:string; error?:string; saved?:boolean;
+  suggestionId?:string; source?:string; memoriesUsed?:Fact[]; memoryStatus?:"USED"|"NONE"|"UNAVAILABLE";
+};
 type ChatSummary = {id:string;title:string;revision:number};
 const historyUrl = "/api/v1/chat/history";
-type Job = { id:string; controller:AbortController; extraction:string };
+type Job = { id:string; controller:AbortController; extraction:string; memoryEnabled:boolean };
 
 function cancel(job:Job) {
   job.controller.abort();
@@ -18,7 +22,7 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
     .map(({question,answer})=>({question,answer:answer.slice(0,16000)}));
   const response = await fetch("/api/v1/chat/stream", {
     method:"POST", headers:{"Content-Type":"application/json"},signal:job.controller.signal,
-    body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history,
+    body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history, memoryEnabled:job.memoryEnabled,
       extractionEnabled:job.extraction!=="off", extractionModel:job.extraction==="off" ? undefined : job.extraction || undefined})
   });
   if (!response.ok || !response.body) throw Error("Cannot reach chat. Check the backend and Ollama.");
@@ -35,7 +39,11 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
         const line = event.split(/\r?\n/).find(l=>l.startsWith("data:"));
         if(!line) continue;
         const chunk = JSON.parse(line.slice(5));
-        if(chunk.type==="complete") return;
+        if(chunk.type==="complete") {
+          turn.memoryStatus=chunk.memoryStatus;
+          turn.memoriesUsed=chunk.memoriesUsed;
+          return;
+        }
         if(chunk.type==="error") throw Error(chunk.text);
         if(chunk.type==="token") append(chunk.text);
       }
@@ -45,7 +53,11 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
 
 export function Chat({model,models,openModels,visible}:{model?:string;models:string[];openModels:()=>void;visible:boolean}) {
   const [extraction,setExtraction] = useState("");
-  useEffect(()=>{setExtraction(localStorage.getItem("aura.extractionModel") ?? "");},[]);
+  const [useMemory,setUseMemory] = useState(false);
+  useEffect(()=>{
+    setExtraction(localStorage.getItem("aura.extractionModel") ?? "");
+    setUseMemory(localStorage.getItem("aura.useMemory")!=="off");
+  },[]);
   const unavailable = !!extraction && extraction!=="off" && !models.includes(extraction);
   const [turns,setTurns] = useState<Turn[]>([]);
   const [draft,setDraft] = useState("");
@@ -87,7 +99,8 @@ export function Chat({model,models,openModels,visible}:{model?:string;models:str
 
   async function send(question = draft.trim(), previous = turns) {
     if(!model || !question || active.current || busy || storage==="Checking history…") return;
-    const job = {id:crypto.randomUUID(),controller:new AbortController(),extraction:unavailable?"off":extraction};
+    const job = {id:crypto.randomUUID(),controller:new AbortController(),extraction:unavailable?"off":extraction,
+      memoryEnabled:useMemory && storage!=="Tab only"};
     active.current = job;
     const replace = previous !== turns && !!turns.at(-1)?.saved;
     const turn:Turn = {question,answer:"",model,saved:replace};
@@ -123,7 +136,16 @@ export function Chat({model,models,openModels,visible}:{model?:string;models:str
 
   return <main className="chat" hidden={!visible}>
     <div className="chatTop">
-      <button className="modelLink" onClick={openModels}>{model || "Choose model"} <ChevronDown size={15}/></button>
+      <button className="modelLink" onClick={openModels}><span>{model || "Choose model"}</span> <ChevronDown size={15}/></button>
+      <button type="button" className="memorySwitch" role="switch" aria-label="Use saved memories"
+        title={storage==="Tab only" ? "Saved memories require database storage" : "Use saved facts in the next reply. Extraction is separate."}
+        aria-checked={useMemory && storage!=="Tab only"} disabled={storage==="Tab only" || storage==="Checking history…"}
+        onClick={()=>{
+          localStorage.setItem("aura.useMemory",useMemory?"off":"on");
+          setUseMemory(!useMemory);
+        }}>
+        Memory <span aria-hidden="true"/>
+      </button>
       <button disabled={busy} onClick={()=>{setTurns([]);setDraft("");setCurrent(undefined);
         if(catalog.length || storage.startsWith("Save failed")) setStorage("Saved chats");
       }}><Plus size={16}/> New chat</button>
@@ -146,11 +168,21 @@ export function Chat({model,models,openModels,visible}:{model?:string;models:str
       </label>
     </div>
     <div className="thread">
-      {!turns.length && <section><h1>Ask AURA</h1><p>Local chat · {storage}</p></section>}
+      {!turns.length && <section><span className="chatEmblem" aria-hidden="true"/><h1>Ask AURA AI</h1><p>Local chat · {storage}</p></section>}
       {turns.map((t,i)=><article key={i}>
         <p className="question">{t.question}</p>
-        <small>AURA · {t.model}</small>
+        <small>AURA AI · {t.model}</small>
         <p>{t.answer || (!t.error && "Thinking…")}</p>
+        {t.memoryStatus==="UNAVAILABLE" && <small role="status">Saved memories unavailable for this reply.</small>}
+        {t.memoryStatus==="NONE" && <small className="noMemory">No saved memories used</small>}
+        {t.memoryStatus==="USED" && !!t.memoriesUsed?.length &&
+          <details className="usedMemories">
+            <summary><Bookmark size={14}/> Memories used ({t.memoriesUsed.length}) <ChevronDown size={14}/></summary>
+            <small>Sent to the model with this question</small>
+            <ul>{t.memoriesUsed.map(fact=><li key={fact.key}>
+              <code>{fact.key}</code><p>{fact.content}</p>
+            </li>)}</ul>
+          </details>}
         {t.error && <div role="status">{t.error}</div>}
         {t.suggestionId && <MemorySuggestions key={t.suggestionId} requestId={t.suggestionId} source={t.source}/>}
         {i===turns.length-1 && !busy && <button onClick={()=>send(t.question,turns.slice(0,-1))}>Retry</button>}
@@ -158,7 +190,7 @@ export function Chat({model,models,openModels,visible}:{model?:string;models:str
       <div ref={end}/>
     </div>
     <form onSubmit={e=>{e.preventDefault();void send();}}>
-      <textarea aria-label="Message" placeholder="Message AURA…" rows={2} maxLength={16000}
+      <textarea aria-label="Message" placeholder="Message AURA AI…" rows={2} maxLength={16000}
         value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{
           if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){ e.preventDefault(); void send(); }
         }}/>

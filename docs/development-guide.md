@@ -3,7 +3,7 @@
 ## Workspace map
 
 - `backend/pom.xml` defines the Java release, Spring versions and starters.
-- `backend/src/main/java/in/ritesh/jarvis/JarvisApplication.java` starts Spring.
+- `backend/src/main/java/in/ritesh/aura/AuraAiApplication.java` starts Spring.
 - `backend/src/main/resources/application.properties` contains local defaults. The old YAML file is deprecated and contains no settings.
 - `application-mysql.properties` adds the local `aura_db` connection. Start from `backend/` with the mysql profile to use the optional `.env` file or supply credentials as environment variables. See the [setup guide](../README.md). The historytest profile uses H2.
 - `frontend/src/app/page.tsx` switches between Voice and Models. The same-origin route in `api/v1/models/route.ts` forwards discovery requests to Spring.
@@ -17,13 +17,13 @@ Run the following from `backend/` with an approved Maven setup.
 mvn --version
 mvn test
 mvn package
-java -jar target/jarvis-0.2.0.jar --spring.main.web-application-type=none
+java -jar target/aura-ai-0.2.0.jar --spring.main.web-application-type=none
 ```
 
 1. Check the JDK Maven reports. It must support Java release 21.
 2. Verify the three integration tests in `ModelCatalogTest`. They exercise the real controller with a loopback Ollama stub for aliases, capability filtering, partial results, empty catalogs and provider errors.
-3. Check for `target/jarvis-0.2.0.jar`. The file ending in `.original` is the intermediate artifact.
-4. Confirm that the process reports `Started JarvisApplication` and exits successfully. This checks configuration loading and bean creation. It does not exercise HTTP or model inference.
+3. Check for `target/aura-ai-0.2.0.jar`. The file ending in `.original` is the intermediate artifact.
+4. Confirm that the process reports `Started AuraAiApplication` and exits successfully. This checks configuration loading and bean creation. It does not exercise HTTP or model inference.
 
 For the normal server command, see [Run locally](../README.md#run-locally). Before the first inference test, check that `ollama list` includes the configured model tags.
 
@@ -39,8 +39,8 @@ For the normal server command, see [Run locally](../README.md#run-locally). Befo
 
 ## UI verification
 
-1. Open Voice in a new browser profile. Verify Ink and Particle Orb are selected and the microphone is off.
-2. Choose Try demo. Check for visible pulses without a permission request. Press Escape to stop.
+1. Open Voice in a new browser profile. Verify Ink and Particle Orb are selected and the microphone is off. Check that the surface drifts without the entire sphere pulsing in and out.
+2. Choose Try demo. Check for local ripples and brighter rim particles without a permission request. Press Escape to stop.
 3. With synthetic input, check that the canvas responds to amplitude changes and Stop releases all audio tracks. Repeat with Reduce motion enabled.
 4. Reject access and verify the demo still works. Cancel a pending request, then resolve it and check that the late stream is stopped.
 5. Start input again. Switch to Models or hide the tab. Returning to Voice should show the idle state with no active microphone.
