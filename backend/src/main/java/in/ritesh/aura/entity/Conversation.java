@@ -15,6 +15,8 @@ public class Conversation {
     public Long pinnedAt;
     @Column(name = "trashed_at")
     public Long trashedAt;
+    @Column(name = "purged_at")
+    public Long purgedAt;
     @JsonIgnore
     @Column(name = "last_action_revision")
     public Long lastActionRevision;

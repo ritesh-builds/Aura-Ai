@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CircleDashed, Copy, G
 import { ChatHistory, type StorageState } from "./ChatHistory";
 import { ModelPicker, MenuPanel, type ModelSelection } from "./ModelPicker";
 import { ChatAnswer } from "./ChatAnswer";
-import { changeChat, type ChatSummary, type HistoryAction, groupPending, historyUrl, mergeTurns, pendingSummaries, restoreTurns, stageTurn, syncHistory,
+import { changeChat, type ChatSummary, discardPendingTurns, type HistoryAction, groupPending, historyUrl, mergeTurns, pendingSummaries, restoreTurns, stageTurn, syncHistory,
   languages, languageOrDefault, type ResponseLanguage, type PendingTurn } from "./chatHistoryStore";
 import { MemorySuggestions } from "./MemorySuggestions";
 
@@ -360,7 +360,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
   }, [collapsed]);
 
   const manage = useCallback(async (item: ChatSummary, action: HistoryAction, title?: string) => {
-    if (busy || active.current || storage !== "ready" || (action !== "RESTORE" && pendingIds.has(item.id))) {
+    if (busy || active.current || storage !== "ready" || (action !== "RESTORE" && action !== "PURGE" && pendingIds.has(item.id))) {
       throw Error("Wait for chat history to sync.");
     }
     setBusy(true);
@@ -368,7 +368,9 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
       const updated = await changeChat(item, action, title);
       // The server copy can be restored even when a stale, unsynced branch needs manual review.
       // Keep that branch separate and never replay it against the restored revision.
-      setCatalog(old => old.map(entry => entry.id === updated.id ? updated : entry));
+      setCatalog(old => updated.purgedAt != null
+        ? old.filter(entry => entry.id !== updated.id)
+        : old.map(entry => entry.id === updated.id ? updated : entry));
       const suspended = previousSession.current;
       if (suspended?.current?.id === updated.id) {
         if (updated.trashedAt != null) previousSession.current = { turns: [], draft: suspended.draft };
@@ -393,6 +395,59 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
       setBusy(false);
     }
   }, [busy, current, pendingIds, refresh, storage]);
+
+  const manageMany = useCallback(async (items: ChatSummary[], action: "TRASH" | "PURGE") => {
+    if (busy || active.current || storage !== "ready") throw Error("Wait for chat history to sync.");
+    setBusy(true);
+    let done = 0;
+    try {
+      const updatedMap = new Map<string, ChatSummary>();
+      for (const item of items) {
+        if (action === "TRASH" && pendingIds.has(item.id)) continue;
+        const updated = await changeChat(item, action);
+        updatedMap.set(updated.id, updated);
+        done++;
+      }
+      if (updatedMap.size) {
+        setCatalog(old => old.flatMap(entry => {
+          const next = updatedMap.get(entry.id);
+          if (!next) return [entry];
+          return next.purgedAt != null ? [] : [next];
+        }));
+        const suspended = previousSession.current;
+        if (suspended?.current && updatedMap.has(suspended.current.id)) {
+          previousSession.current = { turns: [], draft: suspended.draft };
+        }
+        if (current && updatedMap.has(current.id)) {
+          setCurrent(undefined);
+          setTurns([]);
+          setLanguage("DEFAULT");
+          setNotice("");
+        }
+      }
+      return done;
+    } catch (error) {
+      refresh();
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, current, pendingIds, refresh, storage]);
+
+  const discardPending = useCallback(async (localId: string) => {
+    if (busy || active.current) throw Error("Wait for the active reply to finish.");
+    const rows = pending.current.filter(row => row.localId === localId);
+    const tokens = rows.filter(row => !row.volatile).map(row => row.token);
+    await discardPendingTurns(tokens);
+    remember(pending.current.filter(row => row.localId !== localId));
+    snapshots.current.delete(localId);
+    if (current?.id === localId) {
+      setCurrent(undefined);
+      setTurns([]);
+      setLanguage("DEFAULT");
+      setNotice("");
+    }
+  }, [busy, current?.id, remember]);
 
   async function copyAnswer(index: number, text: string) {
     try {
@@ -444,10 +499,11 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
   // Keep the history tree stable while tokens stream or the draft changes.
   const sidebar = useMemo(() => <ChatHistory collapseButton={collapseButton}
     saved={listed} local={local} selected={current?.id} pendingIds={pendingIds} manage={manage}
+    manageMany={manageMany} discardPending={discardPending}
     storage={storage} busy={busy || storage === "checking"} start={newChat} open={reopen}
     close={() => mobile ? drawer.current?.close() : setCollapsed(true)}
     refresh={refresh} atRisk={queue.some(row => row.volatile)} hasConflict={queue.some(row => row.conflict)}
-  />, [listed, local, queue, current?.id, storage, busy, newChat, reopen, mobile, refresh, manage, pendingIds]);
+  />, [listed, local, queue, current?.id, storage, busy, newChat, reopen, mobile, refresh, manage, manageMany, discardPending, pendingIds]);
 
   const mode = temporary ? "No history or saved memories"
     : saving ? "Saving…" : checking ? "Checking MySQL…"

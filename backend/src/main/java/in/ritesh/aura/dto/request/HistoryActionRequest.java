@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 
 public class HistoryActionRequest {
     public enum Action {
-        PIN, UNPIN, RENAME, TRASH, RESTORE;
+        PIN, UNPIN, RENAME, TRASH, RESTORE, PURGE;
 
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         public static Action parse(String value) { return valueOf(value); }

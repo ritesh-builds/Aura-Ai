@@ -1,15 +1,15 @@
 export type ChatSummary = {
   id: string; title: string; revision: number; updatedAt: number;
-  pinnedAt?: number | null; trashedAt?: number | null;
+  pinnedAt?: number | null; trashedAt?: number | null; purgedAt?: number | null;
 };
-export type HistoryAction = "PIN" | "UNPIN" | "RENAME" | "TRASH" | "RESTORE";
+export type HistoryAction = "PIN" | "UNPIN" | "RENAME" | "TRASH" | "RESTORE" | "PURGE";
 
 export const historyUrl = "/api/v1/chat/history";
 export function partitionChats(items: ChatSummary[], query: string) {
   const pinned: ChatSummary[] = [], active: ChatSummary[] = [], trash: ChatSummary[] = [];
   const search = query.trim().toLowerCase();
   for (const item of items) {
-    if (!item.title.toLowerCase().includes(search)) continue;
+    if (item.purgedAt != null || !item.title.toLowerCase().includes(search)) continue;
     if (item.trashedAt != null) trash.push(item);
     else if (item.pinnedAt != null) pinned.push(item);
     else active.push(item);
@@ -40,6 +40,7 @@ export async function changeChat(item: ChatSummary, action: HistoryAction, title
     RENAME: updated.title === name,
     TRASH: updated.trashedAt != null,
     RESTORE: updated.trashedAt == null,
+    PURGE: updated.purgedAt != null,
   }[action];
   if (!applied || updated.id !== item.id || ![item.revision, item.revision + 1].includes(updated.revision)) {
     throw Error("Unexpected confirmation. Reload history.");
@@ -110,6 +111,33 @@ export async function stageTurn(write: PendingTurn): Promise<PendingTurn> {
 export async function restoreTurns(): Promise<PendingTurn[]> {
   const rows = await transaction<PendingTurn[]>("readonly", store => store.getAll());
   return rows.sort((a, b) => a.revision - b.revision || a.updatedAt - b.updatedAt);
+}
+
+export async function discardPendingTurns(tokens: string[]): Promise<void> {
+  if (!tokens.length) return;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open("aura.history", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(storeName, { keyPath: "token" });
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        try {
+          const tx = db.transaction(storeName, "readwrite");
+          const store = tx.objectStore(storeName);
+          for (const token of tokens) store.delete(token);
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+        } catch (error) {
+          reject(error);
+        } finally {
+          db.close();
+        }
+      };
+    });
+  } catch {
+    // Allow clearing volatile or blocked-storage pending turns.
+  }
 }
 
 export function groupPending(rows: PendingTurn[]) {

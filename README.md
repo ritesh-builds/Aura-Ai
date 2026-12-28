@@ -1,6 +1,8 @@
 # AURA AI
 
-**Phase 4D** supports [saved memory in chat](docs/memory-retrieval.md). With storage enabled, use **Use saved memories** to include relevant approved facts in the next reply. **Memory extraction** controls suggestions separately. Expand **Memories used** to see the facts supplied to the model.
+A local-first personal AI platform with a Next.js App Router frontend (Tailwind CSS v4) and a Spring Boot modular monolith backend (`aura-ai`) powered by local Ollama and optional MySQL storage.
+
+**Phase 4D** supports [saved memory in chat](docs/memory-retrieval.md). With storage enabled, use **Use saved memories** (or the composer **Memory** pill) to include relevant approved facts in the next reply. **Memory extraction** controls suggestions separately. Expand **Memories used** to see the facts supplied to the model.
 
 ## Response language
 
@@ -32,13 +34,15 @@ Review [V2__memories.sql](backend/src/main/resources/db/migration/V2__memories.s
 
 ## Organize saved chats
 
-Review [V4__chat_management.sql](backend/src/main/resources/db/migration/V4__chat_management.sql) before starting the MySQL profile. Flyway applies pending migrations on startup.
+Review [V4__chat_management.sql](backend/src/main/resources/db/migration/V4__chat_management.sql) and [V5__chat_purge.sql](backend/src/main/resources/db/migration/V5__chat_purge.sql) before starting the MySQL profile. Flyway applies pending migrations on startup.
 
 Open **Chat** and use **⋯** beside a saved conversation. **Pin** moves it above the date groups. **Unpin** returns it to its original date group. **Rename** accepts a single line of 1 to 80 characters.
 
-**Delete** asks for confirmation and moves the conversation to **Trash**. Open Trash at the bottom of the sidebar and choose **Restore** to recover it. Messages, language and pin status are retained. Saved memories remain available independently. There is no automatic purge.
+**Delete** asks for confirmation and moves the conversation to **Trash**. Use **Select** in the sidebar header to bulk-select active or pinned conversations and move them to Trash in one step. Unsynced conversations under **Pending sync** can be discarded directly from the sidebar (removing them from browser IndexedDB).
 
-Temporary chats stay out of the sidebar. Pending chats must finish syncing before you can manage them. If another tab changes a conversation, reload the list and reopen it before editing again.
+Open **Trash** at the bottom of the sidebar to **Restore** a conversation (retaining messages, language, and pin status), **Remove** it from Trash, or use **Clear all** (`PURGE` sets `purged_at` to hide trashed chats from the UI without deleting underlying rows or breaking saved memory references).
+
+Temporary chats stay out of the sidebar. Pending chats must finish syncing before you can rename, pin, or move them to Trash. If another tab changes a conversation, reload the list and reopen it before editing again.
 
 ## Phase 3A · Local conversation history
 
@@ -48,15 +52,20 @@ Completed normal turns are queued in this browser's IndexedDB until confirmed. *
 
 **Temporary chat** bypasses the queue, saved history, memory lookup and extraction. Partial, stopped and failed replies are excluded from history.
 
-To enable storage, provision an empty local MySQL database named `aura_db` with utf8mb4 and a dedicated account scoped to that database. In `backend/`, copy `.env.example` to `.env` if you do not already have one. Set `AURA_DB_USER` and `AURA_DB_PASSWORD` privately. Spring reads this file as Java properties, so omit shell quotes and escape literal backslashes as `\\`. OS environment variables take precedence. Keep credentials out of the frontend and source control.
+To enable storage, provision an empty local MySQL database named `aura_db` with utf8mb4 and a dedicated account scoped to that database. In `backend/`, copy `.env.example` to `.env` if you do not already have one. Set `AURA_DB_USER` and `AURA_DB_PASSWORD` privately as plain values without `${...}` wrappers or shell quotes (Spring reads this file as Java properties, so escape literal backslashes as `\\`). OS environment variables take precedence. Keep credentials out of the frontend and source control.
 
-From `backend/`, run `mvn spring-boot:run "-Dspring-boot.run.profiles=mysql"` only when ready to apply Flyway migrations to `127.0.0.1:3306/aura_db`. The mysql profile loads `.env` relative to the working directory. Restart without this profile to disable access. Existing rows remain on disk.
+From inside `backend/`, run `mvn spring-boot:run "-Dspring-boot.run.profiles=mysql"` only when ready to apply Flyway migrations to `127.0.0.1:3306/aura_db`. The mysql profile loads `.env` relative to the working directory, so always launch from `backend/`. Restart without this profile to disable access. Existing rows remain on disk.
 
 Messages are stored as plain text. Keep this single-user API on loopback. A save failure keeps subsequent replies in this tab until a new chat or successful reopen. Copy any unsaved text before switching.
 
-## Phase 2B.2 · Streaming chat
+## Phase 2B.2 · Streaming chat & rich UI
 
-Open [Chat](http://127.0.0.1:3000/?view=chat) and select a local model. Enter sends, Shift+Enter adds a line. Stop interrupts a reply. Retry appears only on failed or stopped replies. Use Sync now for pending saves without regenerating the answer.
+Open [Chat](http://127.0.0.1:3000/?view=chat) and select a local model. Enter sends, Shift+Enter adds a line. Stop interrupts a reply. Retry appears on failed or stopped replies, and **Regenerate** updates the last completed answer in place. Use Sync now for pending saves without regenerating the answer.
+
+- **2-Row Glass Composer**: Includes quick pills for **Memory** (toggle saved-memory lookup), **Diagram** (insert diagram prompt), and **Checklist** (insert study checklist prompt), plus an animated AURA AI logo indicator while waiting for the first token.
+- **Interactive Checklists**: Renders ```` ```checklist ```` blocks and `- [ ]` task lists as clickable cards with a live progress counter (`done/total`) saved in browser `localStorage`. Hover any 3+ item list and click **Checklist** to convert it into a tickable card.
+- **Mermaid Diagrams & Rich Markdown**: Renders ```` ```mermaid ```` blocks with `securityLevel: "strict"` and SVG sanitization (plus Zoom, Fullscreen modal, Code toggle, Copy, and SVG download), alongside Markdown tables, blockquotes, safe `http/https` links, code copy buttons, and prompt Copy/Edit actions.
+- **Whole-App Light & Dark Modes**: Switch between **Light**, **Dark**, and **System** modes via the header toggle or **Appearance** dialog across **Ink**, **Dune**, and **Pulse** themes (using Tailwind CSS v4 animations and `prefers-reduced-motion` support).
 
 AURA AI is a local-first personal AI platform with a Next.js frontend and a Spring Boot backend. Maven builds the backend as `aura-ai`.
 

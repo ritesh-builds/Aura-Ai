@@ -54,6 +54,19 @@
   .historyHeading, .historyFoot { display: flex; align-items: center; justify-content: space-between }
   .historyHeading { padding-left: 10px; margin-bottom: 13px }
   .historyHeading h2 { font: 580 17px/1.2 "Inter Variable", sans-serif; letter-spacing: -.035em }
+  .historyHeadingTools { display: flex; align-items: center; gap: 6px }
+  .historySelectToggle { padding: 5px 10px; border-radius: 9px; font-size: 12px; color: var(--muted); background: var(--surface-2) }
+  .historySelectToggle:hover { color: var(--fg); background: var(--active-bg) }
+  .historySelectBox { flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; color: var(--onAccent) }
+  .historySelectBox.isSelected { background: var(--accent); border-color: var(--accent) }
+  .trashBar { display: flex; align-items: center; gap: 6px }
+  .trashBar .newThread { flex: 1; min-width: 0 }
+  .clearTrashBtn { min-height: 41px; padding: 0 11px; border-radius: 12px; font-size: 12px; color: var(--danger-fg); background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap }
+  .clearTrashBtn:hover { background: var(--active-bg) }
+  .bulkTrashBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px; border-top: 1px solid var(--line) }
+  .bulkTrashBar button { padding: 7px 11px; border-radius: 9px; font-size: 12px; background: var(--surface-2); color: var(--fg) }
+  .bulkTrashBar .danger { background: #bd383d; color: white }
+  .rowAction.deleteChat { color: var(--danger-fg) }
   .newThread, .historySearch { min-height: 41px; gap: 10px; padding: 0 13px; border-radius: 12px; font-size: 13px }
   .newThread { justify-content: flex-start; background: var(--surface-2); border: 1px solid var(--line); font-weight: 550 }
   .newThread:hover { background: var(--active-bg) }

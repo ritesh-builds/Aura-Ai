@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { ArrowLeft, Ellipsis, MessageSquare, PanelLeftClose, Pencil, Pin, PinOff, Plus,
+import { ArrowLeft, Check, Ellipsis, MessageSquare, PanelLeftClose, Pencil, Pin, PinOff, Plus,
   RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { partitionChats, type ChatSummary, type HistoryAction } from "./chatHistoryStore";
 
 type Menu = { item: ChatSummary; trigger: HTMLButtonElement };
-type Confirmation = { action: "TRASH" | "RENAME"; item: ChatSummary };
+type Confirmation =
+  | { action: "TRASH" | "RENAME" | "PURGE"; item: ChatSummary }
+  | { action: "DISCARD_PENDING"; item: ChatSummary }
+  | { action: "BULK_TRASH"; items: ChatSummary[] }
+  | { action: "CLEAR_TRASH"; items: ChatSummary[] };
 export type StorageState = "checking" | "ready" | "disabled" | "offline";
 
 type Props = {
@@ -14,6 +18,8 @@ type Props = {
   saved: ChatSummary[];
   pendingIds: Set<string>;
   manage: (item: ChatSummary, action: HistoryAction, title?: string) => Promise<void>;
+  manageMany: (items: ChatSummary[], action: "TRASH" | "PURGE") => Promise<number>;
+  discardPending: (localId: string) => Promise<void>;
   local: ChatSummary[];
   selected?: string;
   storage: StorageState;
@@ -43,9 +49,11 @@ function groupChats(items: ChatSummary[], today: number) {
 const labels = ["Today", "Yesterday", "Previous 7 days", "Older"];
 
 export function ChatHistory({ collapseButton, saved, local, selected, storage, atRisk, hasConflict,
-  busy, close, start, open, refresh, pendingIds, manage }: Props) {
+  busy, close, start, open, refresh, pendingIds, manage, manageMany, discardPending }: Props) {
   const [filter, setFilter] = useState("");
   const [trashView, setTrashView] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<Menu>();
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [name, setName] = useState("");
@@ -59,6 +67,7 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
   const { pinned, active, trash } = useMemo(() => partitionChats(saved, query), [saved, query]);
   const groups = useMemo(() => groupChats(active, today), [active, today]);
   const tab = local.filter(item => item.title.toLowerCase().includes(query));
+  const selectable = useMemo(() => [...pinned, ...active].filter(item => !pendingIds.has(item.id)), [pinned, active, pendingIds]);
   const empty = trashView ? !trash.length : !tab.length && !pinned.length && !active.length;
   const disabled = busy || storage !== "ready";
 
@@ -94,9 +103,20 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
 
   function swapView() {
     setTrashView(value => !value);
+    setSelecting(false);
+    setSelectedIds(new Set());
     setFilter("");
     setFeedback("");
     setMenu(undefined);
+  }
+
+  function togglePick(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   async function run(item: ChatSummary, action: HistoryAction, title?: string) {
@@ -105,7 +125,7 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
     try {
       await manage(item, action, title);
       setFeedback({ PIN: "Chat pinned", UNPIN: "Chat unpinned", RENAME: "Chat renamed",
-        TRASH: "Moved to Trash", RESTORE: "Chat restored" }[action]);
+        TRASH: "Moved to Trash", RESTORE: "Chat restored", PURGE: "Removed from Trash" }[action]);
       if (action === "RENAME") setFilter("");
       if (action === "RESTORE") { setTrashView(false); setFilter(""); }
     } catch (error) {
@@ -116,7 +136,34 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
     }
   }
 
-  function confirm(action: Confirmation["action"]) {
+  async function runConfirm() {
+    if (!confirmation) return;
+    setFeedback("");
+    try {
+      if (confirmation.action === "DISCARD_PENDING") {
+        await discardPending(confirmation.item.id);
+        setFeedback("Pending chat discarded");
+      } else if (confirmation.action === "BULK_TRASH") {
+        const count = await manageMany(confirmation.items, "TRASH");
+        setSelecting(false);
+        setSelectedIds(new Set());
+        setFeedback(`Moved ${count} chat${count === 1 ? "" : "s"} to Trash`);
+      } else if (confirmation.action === "CLEAR_TRASH") {
+        const count = await manageMany(confirmation.items, "PURGE");
+        setFeedback(`Cleared ${count} chat${count === 1 ? "" : "s"} from Trash`);
+      } else {
+        await run(confirmation.item, confirmation.action, name);
+        return;
+      }
+    } catch (error) {
+      setFeedback(error instanceof Error && error.name === "Error" ? error.message
+        : "Could not confirm the change. Reload history.");
+    } finally {
+      setConfirmation(undefined);
+    }
+  }
+
+  function confirm(action: "TRASH" | "RENAME" | "PURGE") {
     if (!menu) return;
     menu.trigger.focus({ preventScroll: true });
     setName(menu.item.title);
@@ -136,34 +183,74 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
           <button className="rowAction motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90" disabled={disabled}
             aria-label={"Restore " + item.title} title="Restore chat"
             onClick={() => void run(item, "RESTORE")}><RotateCcw size={15}/></button>
+          <button className="rowAction deleteChat motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90" disabled={disabled}
+            aria-label={"Remove " + item.title} title="Remove from Trash"
+            onClick={() => { setFeedback(""); setConfirmation({ action: "PURGE", item }); }}><Trash2 size={15}/></button>
+        </> : pending ? <>
+          <button className="openChat motion-safe:transition-transform motion-safe:duration-200 group-hover:translate-x-0.5" title={item.title} disabled={busy}
+            aria-current={item.id === selected ? "true" : undefined} onClick={() => open(item)}>
+            <MessageSquare size={15}/><span>{item.title}</span>
+          </button>
+          <button className="rowAction deleteChat opacity-75 group-hover:opacity-100 focus-visible:opacity-100 motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90"
+            disabled={busy} aria-label={"Discard " + item.title} title="Discard pending chat"
+            onClick={() => { setFeedback(""); setConfirmation({ action: "DISCARD_PENDING", item }); }}><Trash2 size={15}/></button>
+        </> : selecting ? <>
+          <button className="openChat" title={item.title} disabled={disabled || pendingIds.has(item.id)}
+            role="checkbox" aria-checked={selectedIds.has(item.id)}
+            onClick={() => togglePick(item.id)}>
+            <span className={`historySelectBox ${selectedIds.has(item.id) ? "isSelected" : ""}`}>
+              {selectedIds.has(item.id) && <Check size={11} strokeWidth={3}/>}
+            </span>
+            <span>{item.title}</span>
+          </button>
         </> : <>
           <button className="openChat motion-safe:transition-transform motion-safe:duration-200 group-hover:translate-x-0.5" title={item.title} disabled={busy}
             aria-current={item.id === selected ? "true" : undefined} onClick={() => open(item)}>
             {item.pinnedAt != null ? <Pin size={14}/> : <MessageSquare size={15}/>}<span>{item.title}</span>
           </button>
-          {!pending && <button className="rowAction opacity-75 group-hover:opacity-100 focus-visible:opacity-100 motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90" disabled={disabled || pendingIds.has(item.id)}
+          <button className="rowAction opacity-75 group-hover:opacity-100 focus-visible:opacity-100 motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-90" disabled={disabled || pendingIds.has(item.id)}
             aria-label={"Actions for " + item.title} aria-expanded={menu?.item.id === item.id}
             title={pendingIds.has(item.id) ? "Waiting for sync" : "Chat actions"}
             onClick={event => {
               setFeedback("");
               setMenu(menu?.item.id === item.id ? undefined : { item, trigger: event.currentTarget });
-            }}><Ellipsis size={17}/></button>}
+            }}><Ellipsis size={17}/></button>
         </>}
       </div>)}
     </div>;
   }
 
+  const pickedItems = selectable.filter(item => selectedIds.has(item.id));
+
   return <aside ref={panel} className="historyPanel" aria-label="Chat history">
     <div className="historyHeading">
       <h2>{trashView ? "Trash" : "Chats"}</h2>
-      <button className="chatIcon" ref={collapseButton} aria-label="Collapse chat history"
-        onClick={() => { setMenu(undefined); close(); }}><PanelLeftClose size={18}/></button>
+      <div className="historyHeadingTools">
+        {!trashView && selectable.length > 0 && (
+          <button type="button" className="historySelectToggle motion-safe:active:scale-95" disabled={disabled}
+            onClick={() => { setSelecting(s => !s); setSelectedIds(new Set()); setMenu(undefined); }}>
+            {selecting ? "Cancel" : "Select"}
+          </button>
+        )}
+        <button className="chatIcon" ref={collapseButton} aria-label="Collapse chat history"
+          onClick={() => { setMenu(undefined); close(); }}><PanelLeftClose size={18}/></button>
+      </div>
     </div>
-    {trashView
-      ? <button className="newThread" onClick={swapView}><ArrowLeft size={17}/>Back to chats</button>
-      : <button className="newThread" onClick={() => { setFilter(""); setFeedback(""); start(); }} disabled={busy}>
-          <Plus size={17}/>New chat
-        </button>}
+    {trashView ? (
+      <div className="trashBar">
+        <button className="newThread" onClick={swapView}><ArrowLeft size={17}/>Back to chats</button>
+        {trash.length > 0 && (
+          <button type="button" className="clearTrashBtn motion-safe:active:scale-95" disabled={disabled}
+            onClick={() => { setFeedback(""); setConfirmation({ action: "CLEAR_TRASH", items: trash }); }}>
+            <Trash2 size={15}/>Clear all
+          </button>
+        )}
+      </div>
+    ) : (
+      <button className="newThread" onClick={() => { setFilter(""); setFeedback(""); setSelecting(false); setSelectedIds(new Set()); start(); }} disabled={busy}>
+        <Plus size={17}/>New chat
+      </button>
+    )}
     <div className="historySearch">
       <Search size={15}/>
       <input aria-label={trashView ? "Search Trash" : "Search chats"} placeholder={trashView ? "Search Trash" : "Search chats"}
@@ -180,6 +267,19 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
       {empty && <p>{query ? "No matching chats" : storage === "checking" ? "Loading history…"
         : storage !== "ready" ? "History unavailable" : trashView ? "Trash is empty" : "No chats yet"}</p>}
     </div>
+    {selecting && !trashView && (
+      <div className="bulkTrashBar motion-safe:animate-rise-fast [--rise:4px]">
+        <button type="button" onClick={() => {
+          setSelectedIds(pickedItems.length === selectable.length ? new Set() : new Set(selectable.map(i => i.id)));
+        }}>
+          {pickedItems.length === selectable.length ? "Clear" : "Select all"}
+        </button>
+        <button type="button" className="danger" disabled={disabled || !pickedItems.length}
+          onClick={() => setConfirmation({ action: "BULK_TRASH", items: pickedItems })}>
+          <Trash2 size={14}/>Trash ({pickedItems.length})
+        </button>
+      </div>
+    )}
     {feedback && <div className="historyFeedback motion-safe:animate-rise-fast [--rise:5px]" role="status">
       <span>{feedback}</span><button aria-label="Dismiss" onClick={() => setFeedback("")}><X size={14}/></button>
     </div>}
@@ -210,18 +310,40 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
       onCancel={event => { event.preventDefault(); if (!busy) setConfirmation(undefined); }}>
       <form onSubmit={event => {
         event.preventDefault();
-        if (!disabled) void run(confirmation.item, confirmation.action, name);
+        if (confirmation.action === "DISCARD_PENDING" ? !busy : !disabled) void runConfirm();
       }}>
-        <h2 id="chat-action-title">{confirmation.action === "RENAME" ? "Rename chat" : "Delete chat?"}</h2>
-        {confirmation.action === "RENAME"
-          ? <label>Chat title<input required maxLength={80} ref={input} value={name} disabled={busy}
-              onChange={event => setName(event.target.value)}/></label>
-          : <p>Move <strong>“{confirmation.item.title}”</strong> to Trash? You can restore it later. Saved memories stay available.</p>}
+        <h2 id="chat-action-title">{
+          confirmation.action === "RENAME" ? "Rename chat"
+          : confirmation.action === "DISCARD_PENDING" ? "Discard pending chat?"
+          : confirmation.action === "BULK_TRASH" ? `Move ${confirmation.items.length} chats to Trash?`
+          : confirmation.action === "CLEAR_TRASH" ? `Remove ${confirmation.items.length} chats from Trash?`
+          : confirmation.action === "PURGE" ? "Remove from Trash?"
+          : "Delete chat?"
+        }</h2>
+        {confirmation.action === "RENAME" ? (
+          <label>Chat title<input required maxLength={80} ref={input} value={name} disabled={busy}
+            onChange={event => setName(event.target.value)}/></label>
+        ) : confirmation.action === "DISCARD_PENDING" ? (
+          <p>Discard unsynced chat <strong>“{confirmation.item.title}”</strong> from this browser?</p>
+        ) : confirmation.action === "BULK_TRASH" ? (
+          <p>Move {confirmation.items.length} selected chats to Trash? You can restore them later.</p>
+        ) : confirmation.action === "CLEAR_TRASH" ? (
+          <p>Remove all {confirmation.items.length} chats from Trash? They will no longer appear in your chat history. Saved memories stay available.</p>
+        ) : confirmation.action === "PURGE" ? (
+          <p>Remove <strong>“{confirmation.item.title}”</strong> from Trash? It will no longer appear in your chat history. Saved memories stay available.</p>
+        ) : (
+          <p>Move <strong>“{confirmation.item.title}”</strong> to Trash? You can restore it later. Saved memories stay available.</p>
+        )}
         <div>
           <button className="motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>Cancel</button>
-          <button type="submit" className={`${confirmation.action === "TRASH" ? "danger" : "confirm"} motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95`}
-            disabled={disabled || (confirmation.action === "RENAME" && (!name.trim() || name.trim() === confirmation.item.title))}>
-            {busy ? "Saving…" : confirmation.action === "RENAME" ? "Save" : "Move to Trash"}
+          <button type="submit" className={`${confirmation.action === "RENAME" ? "confirm" : "danger"} motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95`}
+            disabled={(confirmation.action === "DISCARD_PENDING" ? busy : disabled)
+              || (confirmation.action === "RENAME" && (!name.trim() || name.trim() === confirmation.item.title))}>
+            {busy ? "Saving…"
+              : confirmation.action === "RENAME" ? "Save"
+              : confirmation.action === "DISCARD_PENDING" ? "Discard"
+              : confirmation.action === "PURGE" || confirmation.action === "CLEAR_TRASH" ? "Remove"
+              : "Move to Trash"}
           </button>
         </div>
       </form>

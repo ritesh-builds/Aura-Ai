@@ -141,5 +141,12 @@ class HistoryTest {
         assertEquals(java.util.List.of(first.getTurn()), history.read(id).getTurns());
         assertEquals(ResponseLanguage.HINGLISH, history.read(id).getConversationLanguage());
         assertThrows(ResponseStatusException.class, () -> history.manage(id, change(Action.RESTORE, restored.revision)));
+
+        var trashedAgain = history.manage(id, change(Action.TRASH, restored.revision));
+        var purged = history.manage(id, change(Action.PURGE, trashedAgain.revision));
+        assertNotNull(purged.purgedAt);
+        assertFalse(history.list(true).stream().anyMatch(c -> c.id.equals(id.toString())));
+        assertEquals(404, assertThrows(ResponseStatusException.class, () -> history.read(id)).getStatusCode().value());
+        assertThrows(ResponseStatusException.class, () -> history.manage(id, change(Action.RESTORE, purged.revision)));
     }
 }

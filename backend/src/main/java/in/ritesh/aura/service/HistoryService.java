@@ -33,16 +33,16 @@ public class HistoryService {
     }
 
     public List<Conversation> list(boolean includeTrashed) {
-        return includeTrashed ? conversations.findAllByOrderByPinnedAtDescUpdatedAtDescIdAsc()
-                : conversations.findAllByTrashedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc();
+        return includeTrashed ? conversations.findAllByPurgedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc()
+                : conversations.findAllByTrashedAtIsNullAndPurgedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc();
     }
 
     @Transactional
     public Conversation manage(UUID id, HistoryActionRequest request) {
         var chat = conversations.findById(id.toString())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!chat.revision.equals(request.getRevision())
-                || (chat.trashedAt != null) != (request.getAction() == Action.RESTORE)) {
+        if (chat.purgedAt != null || !chat.revision.equals(request.getRevision())
+                || (chat.trashedAt != null) != (request.getAction() == Action.RESTORE || request.getAction() == Action.PURGE)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chat changed. Refresh history.");
         }
 
@@ -62,6 +62,7 @@ public class HistoryService {
             }
             case TRASH -> chat.trashedAt = System.currentTimeMillis();
             case RESTORE -> chat.trashedAt = null;
+            case PURGE -> chat.purgedAt = System.currentTimeMillis();
         }
         chat.lastActionRevision = chat.revision + 1;
         conversations.flush();
@@ -70,7 +71,7 @@ public class HistoryService {
 
     public HistoryResponse read(UUID id) {
         var chat = conversations.findById(id.toString())
-                .filter(item -> item.trashedAt == null)
+                .filter(item -> item.trashedAt == null && item.purgedAt == null)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var rows = messages.findByConversationIdOrderById(chat.id);
         var turns = new ArrayList<Turn>();
@@ -87,7 +88,7 @@ public class HistoryService {
         var chat = conversations.findById(id.toString()).orElseGet(() ->
                 new Conversation(id.toString(), t.getQuestion().split("\\R", 2)[0]
                         .replaceFirst("(?s)^(.{1,80}).*$", "$1")));
-        if (chat.trashedAt != null) {
+        if (chat.trashedAt != null || chat.purgedAt != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Restore the chat before continuing.");
         }
         long expected = change.getRevision();

@@ -7,6 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import in.ritesh.aura.entity.Conversation;
 
 public interface ConversationRepository extends JpaRepository<Conversation, String> {
-    List<Conversation> findAllByTrashedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc();
-    List<Conversation> findAllByOrderByPinnedAtDescUpdatedAtDescIdAsc();
+    List<Conversation> findAllByTrashedAtIsNullAndPurgedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc();
+    List<Conversation> findAllByPurgedAtIsNullOrderByPinnedAtDescUpdatedAtDescIdAsc();
 }
