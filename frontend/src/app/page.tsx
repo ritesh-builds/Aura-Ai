@@ -9,7 +9,7 @@ import { Chat } from "../components/Chat";
 import { Memories } from "../components/Memories";
 import { Bookmark, MessageCircle } from "lucide-react";
 import { orbRegistry, resolveOrb, type OrbVariant } from "../components/orb/OrbRenderer";
-import { Artwork, Mark, type Theme } from "./artwork";
+import { Artwork, AuraMark, Mark, type Theme } from "./artwork";
 import { contextSize, displayName, matches, resolveModel, storageSize, type Catalog, type Model } from "./models";
 
 const themes = [
@@ -189,16 +189,12 @@ export default function Workspace() {
     <header>
       <div className="wrap nav">
         <button type="button" className="brand motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-95"
-          data-busy={chatBusy || undefined}
           title="New chat" aria-label="New chat"
           onClick={() => {
             navigate("chat");
             if (!chatBusy) setNewChatSignal(n => n + 1);
           }}>
-          <svg width="36" height="32" viewBox="0 0 40 32" aria-hidden>
-            <path className="auraBar1" fill="currentColor" d="M0 30 16 2h8L8 30z"/>
-            <path className="auraBar2" fill="currentColor" d="M13 30L25 9l14 21h-9l-5-8-4 8Z"/>
-          </svg>
+          <AuraMark busy={chatBusy}/>
           <span className="brandWordmark">AURA <span>AI</span></span>
         </button>
         <nav ref={tabs} className="views" aria-label="Workspace">

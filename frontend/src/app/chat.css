@@ -164,11 +164,8 @@
   .thread small, .thread button, .thread [role=status] { color: var(--muted); font-size: 13px }
   .thread article > button { margin-top: 8px; padding: 6px 0; gap: 6px }
   .thread article > button:hover { color: var(--fg) }
-  .auraThinking { display: flex; align-items: center; gap: 14px; margin: 10px 0 18px }
-  .auraOrbBadge { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); border: 1px solid var(--line); color: var(--fg); flex: none }
-  .auraRing { position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none }
-  .auraLogoAnim { display: block }
-  .auraBar1, .auraBar2 { transform-box: fill-box; transform-origin: center }
+  .auraThinking { display: flex; align-items: center; height: 38px; overflow: hidden; pointer-events: none }
+  .auraThinking[data-ready] { display: none }
   .questionRow { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; margin-bottom: 25px }
   .questionActions { display: flex; align-items: center; gap: 2px; margin-top: 8px; flex: none }
   .questionAction { flex: none; width: 28px; height: 28px; border-radius: 8px; color: var(--muted) }
@@ -205,19 +202,34 @@
   .codeHead button, .mermaidHead button { padding: 4px 8px; border-radius: 7px; font-size: 12px; color: var(--muted) }
   .codeHead button:hover, .mermaidHead button:hover { color: var(--fg); background: var(--hover-bg) }
   .mermaidTitle { display: inline-flex; align-items: center; gap: 6px; font-weight: 560; color: var(--fg) }
-  .mermaidTools { display: flex; align-items: center; gap: 2px; flex-wrap: wrap }
-  .mermaidStage { overflow: auto; padding: 18px; background: var(--panel); display: grid; place-items: center; min-height: 120px }
-  .mermaidCanvas svg { max-width: 100%; height: auto; display: block }
+  .mermaidHead { flex-wrap: wrap }
+  .mermaidTools { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; margin-inline-start: auto }
+  .mermaidTools button[aria-pressed=true] { background: var(--hover-bg); color: var(--fg) }
+  .mermaidStage, .diagramModalBody {
+    min-width: 0; display: flex; overflow: auto; overscroll-behavior-inline: contain;
+    padding: clamp(12px, 2vw, 22px); background: var(--panel);
+  }
+  .mermaidStage { min-height: 150px; max-height: 65dvh }
+  .mermaidCanvas { flex: none; margin: auto }
+  /* Mermaid supplies its own inline max-width. Let the measured canvas control zoom. */
+  .mermaidCanvas > svg { display: block; width: 100% !important; max-width: none !important; height: auto !important }
+  :is(.mermaidStage, .diagramModalBody):focus-visible { outline: 1px solid var(--muted); outline-offset: -2px }
   .mermaidSkeleton { padding: 28px 16px; display: grid; justify-items: center; gap: 14px; background: var(--panel) }
   .mermaidNodes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center }
   .mermaidConnector { width: 24px; height: 2px; background: var(--line) }
   .mermaidShimmer { background: linear-gradient(90deg, var(--soft) 25%, var(--line) 50%, var(--soft) 75%); background-size: 200% 100% }
-  .diagramModal { width: min(1040px, 94vw); max-height: 90dvh; display: flex; flex-direction: column; overflow: hidden }
-  .diagramModalBody { flex: 1; overflow: auto; padding: 24px; display: grid; place-items: center; background: var(--panel) }
+  .diagramModal[open] { width: 96vw; height: 92dvh; display: flex; flex-direction: column; overflow: hidden }
+  .diagramModal .mermaidHead { flex: none }
+  .diagramModalBody { flex: 1; min-height: 0 }
   .msgActions { display: flex; align-items: center; gap: 6px; margin-top: 8px }
   .msgActions button { padding: 5px 9px; border-radius: 8px; font-size: 12px; color: var(--muted) }
   .msgActions button:hover { color: var(--fg); background: var(--hover-bg) }
-  .streamCursor { display: inline-block; width: 7px; height: 15px; border-radius: 2px; background: var(--accent); vertical-align: -2px; margin-left: 3px }
+  /* Keep the caret on the final line without adding a row or moving the text. */
+  .answerText[data-streaming] > :is(p, h3, blockquote):last-child::after,
+  .answerText[data-streaming] > :is(ol, ul, .listWrap):last-child li:last-child::after {
+    content: ""; position: absolute; width: 2px; height: 1em; margin: .32em 0 0 .2em;
+    background: currentColor; opacity: .65; border-radius: 2px; pointer-events: none;
+  }
 
   /* Interactive study / task checklist card */
   .checklistCard { margin: 14px 0 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 18px 20px; box-shadow: 0 4px 18px #00000010 }
@@ -241,24 +253,33 @@
   .listConvertBtn:hover { color: var(--fg); border-color: var(--muted) }
   .composeArea { position: relative; padding: 8px 0 max(22px, env(safe-area-inset-bottom)) }
   .composeArea > small { display: block; color: var(--muted); text-align: center; margin: 9px 0 0; font-size: 12px }
+  .toolApproval {
+    padding: 15px; margin-bottom: 10px; max-height: 38dvh; overflow: auto;
+    background: var(--panel); border: 1px solid var(--composer-border); border-radius: 18px;
+    box-shadow: 0 6px 24px #0000000a; color: var(--fg); font-size: 14px;
+  }
+  .approvalTitle, .approvalActions { display: flex; align-items: center; gap: 9px }
+  .approvalTitle strong { font-weight: 600 }
+  .approvalTitle span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }
+  .toolApproval p { color: var(--muted); font-size: 13px; margin: 7px 0 10px }
+  .toolApproval code {
+    display: block; padding: 9px 11px; background: var(--code-bg); border-radius: 9px;
+    font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; max-height: 5.9em; overflow: auto;
+  }
+  .approvalActions { justify-content: flex-end; flex-wrap: wrap; margin-top: 12px }
+  .approvalActions small { margin-right: auto; color: var(--danger-fg) }
+  .approvalActions button { font-size: 13px; font-weight: 550; border-radius: 20px; padding: 10px 16px; background: var(--soft) }
+  .approvalActions button:last-child { color: var(--onAccent); background: var(--accent) }
+  .approvalActions button:enabled:hover { filter: brightness(1.12) }
   .composeBox {
     display: flex; flex-direction: column; gap: 10px;
-    background: color-mix(in srgb, var(--composer-bg) 88%, transparent);
-    backdrop-filter: blur(18px);
-    border: 1px solid color-mix(in srgb, var(--fg) 11%, var(--composer-border));
+    background: var(--composer-bg);
+    box-shadow: none;
+    border: 1px solid var(--composer-border);
     border-radius: 26px; padding: 14px 14px 11px;
-    box-shadow: 0 12px 34px #00000018, inset 0 1px 0 #ffffff22;
-  }
-  [data-mode="dark"] .composeBox {
-    box-shadow: 0 16px 42px #00000066, inset 0 1px 0 #ffffff0d;
   }
   .composeBox:focus-within {
-    transform: translateY(-1px);
-    border-color: color-mix(in srgb, var(--accent) 52%, var(--composer-border));
-    box-shadow: 0 18px 46px #00000024, 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), inset 0 1px 0 #ffffff22;
-  }
-  [data-mode="dark"] .composeBox:focus-within {
-    box-shadow: 0 20px 50px #00000080, 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), inset 0 1px 0 #ffffff12;
+    border-color: color-mix(in srgb, var(--fg) 40%, var(--composer-border));
   }
   .composeArea textarea { min-width: 0; width: 100%; padding: 2px 6px; min-height: 28px; max-height: 24dvh; resize: none; field-sizing: content; background: none; border: none; outline: none; color: inherit; font: inherit; font-size: 15.5px; line-height: 1.55 }
   .composeBar { display: flex; align-items: center; justify-content: space-between; gap: 10px }
@@ -377,21 +398,28 @@
   .composeSpacer {
     transition: flex-grow 420ms var(--ease-slide), min-height 420ms var(--ease-slide);
   }
-  .auraRing { animation: aura-ring-spin 1.05s linear infinite }
-  .auraThinking .auraBar1 { animation: aura-logo-beat 1.2s ease-in-out infinite }
-  .auraThinking .auraBar2 { animation: aura-logo-beat 1.2s ease-in-out infinite 220ms }
+  .auraThinking { transition: opacity 150ms ease, height 240ms var(--ease-out) 80ms }
+  .auraThinking[data-ready] { display: flex }
+  .auraThinking[data-finished] { opacity: 0; height: 0 }
+  .answerText[data-entering] { animation: aura-answer-in 200ms ease-out }
+  .answerWord { animation: aura-word-in 230ms cubic-bezier(.22, .68, .35, 1) }
+  .answerText[data-streaming] :is(p, h3, blockquote, li)::after { animation: aura-cursor 1.25s ease-in-out infinite }
   .mermaidShimmer { animation: aura-shimmer 1.4s linear infinite }
-  .streamCursor { animation: aura-cursor 900ms steps(2, start) infinite }
 }
 
-@keyframes aura-ring-spin {
-  to { transform: rotate(360deg) }
+@keyframes aura-answer-in {
+  from { opacity: 0; transform: translateY(3px) }
+  to { opacity: 1; transform: translateY(0) }
+}
+@keyframes aura-word-in {
+  from { opacity: .24 }
+  to { opacity: 1 }
 }
 @keyframes aura-shimmer {
   from { background-position: 200% 0 }
   to { background-position: -200% 0 }
 }
 @keyframes aura-cursor {
-  0%, 49% { opacity: 1 }
-  50%, 100% { opacity: 0 }
+  0%, 100% { opacity: .8 }
+  50% { opacity: .18 }
 }

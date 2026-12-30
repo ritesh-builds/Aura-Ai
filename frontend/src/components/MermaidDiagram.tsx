@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, Code2, Copy, Download, GitBranch, Maximize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 
 const BLOCKED_TAGS = new Set([
@@ -26,7 +26,9 @@ function normalizeMermaid(source: string): string {
     });
 }
 
-function sanitizeSvg(raw: string): string {
+type Diagram = { svg: string; width: number; height: number };
+
+function sanitizeSvg(raw: string): Diagram {
   let doc = new DOMParser().parseFromString(raw, "image/svg+xml");
   let root: Element = doc.documentElement;
   if (!root || root.tagName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
@@ -52,7 +54,80 @@ function sanitizeSvg(raw: string): string {
     }
   }
   if (!root.getAttribute("xmlns")) root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  return root.outerHTML;
+  const box = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
+  const width = box?.[2] ?? 0;
+  const height = box?.[3] ?? 0;
+  return {
+    svg: root.outerHTML,
+    width: Number.isFinite(width) && width > 0 ? width : 0,
+    height: Number.isFinite(height) && height > 0 ? height : 0,
+  };
+}
+
+function DiagramView({ diagram, expanded = false, children }: {
+  diagram: Diagram; expanded?: boolean; children: ReactNode;
+}) {
+  const stage = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [zoom, setZoom] = useState<"auto" | "fit" | number>("auto");
+
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width > 0) setViewport({ width, height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Preserve label size on long diagrams. Fit is an explicit overview mode.
+  const naturalWidth = diagram.width || viewport.width;
+  const fitWidth = viewport.width && naturalWidth ? viewport.width / naturalWidth : 1;
+  const fitHeight = expanded && diagram.height && viewport.height
+    ? viewport.height / diagram.height : Infinity;
+  const fit = Math.min(fitWidth, fitHeight);
+  const initial = Math.min(expanded ? 2 : 1.5, Math.max(.9, fit));
+  const scale = zoom === "fit" ? fit : zoom === "auto" ? initial : zoom;
+  const minimum = Math.min(.25, fit);
+  const maximum = Math.max(3, fit);
+  const width = naturalWidth ? naturalWidth * scale : "100%";
+
+  function resetView(mode: "auto" | "fit") {
+    stage.current?.scrollTo({ top: 0, left: 0 });
+    setZoom(mode);
+  }
+
+  return (
+    <>
+      <div className="mermaidHead">
+        <span className="mermaidTitle"><GitBranch size={14}/> Diagram</span>
+        <div className="mermaidTools">
+          <button type="button" aria-label="Zoom out" title="Zoom out" disabled={scale <= minimum}
+            onClick={() => setZoom(Math.max(minimum, scale / 1.25))}>
+            <ZoomOut size={15}/>
+          </button>
+          <button type="button" aria-label="Reset zoom" title="Reset to readable size" onClick={() => resetView("auto")}>
+            <RotateCcw size={14}/>
+          </button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={scale >= maximum}
+            onClick={() => setZoom(Math.min(maximum, scale * 1.25))}>
+            <ZoomIn size={15}/>
+          </button>
+          <button type="button" title={expanded ? "Fit diagram" : "Fit to width"}
+            aria-pressed={zoom === "fit"} onClick={() => resetView(zoom === "fit" ? "auto" : "fit")}>
+            Fit
+          </button>
+          {children}
+        </div>
+      </div>
+      <div className={expanded ? "diagramModalBody" : "mermaidStage"} ref={stage}
+        role="region" aria-label="Diagram preview" tabIndex={0}>
+        <div className="mermaidCanvas" style={{ width }} dangerouslySetInnerHTML={{ __html: diagram.svg }}/>
+      </div>
+    </>
+  );
 }
 
 function currentMode(): "light" | "dark" {
@@ -62,11 +137,10 @@ function currentMode(): "light" | "dark" {
 export function MermaidDiagram({ code, streaming = false }: { code: string; streaming?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [mode, setMode] = useState<"light" | "dark">(currentMode);
-  const [svg, setSvg] = useState("");
+  const [diagram, setDiagram] = useState<Diagram | null>(null);
   const [errorDetail, setErrorDetail] = useState("");
   const [failed, setFailed] = useState(false);
   const [showCode, setShowCode] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const modalRef = useRef<HTMLDialogElement>(null);
@@ -101,11 +175,11 @@ export function MermaidDiagram({ code, streaming = false }: { code: string; stre
           rendered = await engine.render(`${renderId}-fix`, repaired);
         }
         const clean = sanitizeSvg(rendered.svg);
-        if (active) setSvg(clean);
+        if (active) setDiagram(clean);
       })
       .catch((err: unknown) => {
         if (active) {
-          setSvg("");
+          setDiagram(null);
           setFailed(true);
           setErrorDetail(err instanceof Error ? err.message : "Syntax error");
         }
@@ -128,8 +202,8 @@ export function MermaidDiagram({ code, streaming = false }: { code: string; stre
   }
 
   function downloadSvg() {
-    if (!svg) return;
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    if (!diagram) return;
+    const blob = new Blob([diagram.svg], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -179,79 +253,59 @@ export function MermaidDiagram({ code, streaming = false }: { code: string; stre
     );
   }
 
+  const codeActions = (
+    <>
+      <button type="button" onClick={() => void copyCode()}>
+        {copied ? <Check size={14} className="motion-safe:animate-pop"/> : <Copy size={14}/>}
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <button type="button" onClick={() => setShowCode(v => !v)}>
+        <Code2 size={14}/>{showCode ? "Diagram" : "Code"}
+      </button>
+    </>
+  );
+
   return (
     <>
       <div className="mermaidCard motion-safe:animate-rise">
-        <div className="mermaidHead">
-          <span className="mermaidTitle"><GitBranch size={14}/> Diagram</span>
-          <div className="mermaidTools">
-            {!showCode && svg && (
-              <>
-                <button type="button" aria-label="Zoom out" title="Zoom out"
-                  onClick={() => setZoom(z => Math.max(0.5, Number((z - 0.15).toFixed(2))))}>
-                  <ZoomOut size={14}/>
-                </button>
-                <button type="button" aria-label="Reset zoom" title="Reset zoom"
-                  onClick={() => setZoom(1)}>
-                  <RotateCcw size={13}/>
-                </button>
-                <button type="button" aria-label="Zoom in" title="Zoom in"
-                  onClick={() => setZoom(z => Math.min(2, Number((z + 0.15).toFixed(2))))}>
-                  <ZoomIn size={14}/>
-                </button>
-                <button type="button" aria-label="Expand diagram" title="Expand diagram"
-                  onClick={() => setExpanded(true)}>
-                  <Maximize2 size={14}/>
-                </button>
-                <button type="button" aria-label="Download SVG" title="Download SVG"
-                  onClick={downloadSvg}>
-                  <Download size={14}/>
-                </button>
-              </>
-            )}
-            <button type="button" onClick={() => void copyCode()}>
-              {copied ? <Check size={14} className="motion-safe:animate-pop"/> : <Copy size={14}/>}
-              {copied ? "Copied" : "Copy"}
+        {diagram && !showCode ? (
+          <DiagramView diagram={diagram} key={code}>
+            <button type="button" aria-label="Expand diagram" title="Expand diagram" onClick={() => setExpanded(true)}>
+              <Maximize2 size={14}/>
             </button>
-            <button type="button" onClick={() => setShowCode(v => !v)}>
-              <Code2 size={14}/>{showCode ? "Diagram" : "Code"}
+            <button type="button" aria-label="Download SVG" title="Download SVG" onClick={downloadSvg}>
+              <Download size={14}/>
             </button>
-          </div>
-        </div>
-        {showCode ? (
-          <pre tabIndex={0}><code>{code}</code></pre>
-        ) : !svg ? (
-          <div className="mermaidSkeleton">
-            <div className="mermaidNodes" aria-hidden="true">
-              <span className="mermaidShimmer w-24 h-8 rounded-lg"/>
-              <span className="mermaidConnector"/>
-              <span className="mermaidShimmer w-28 h-8 rounded-lg"/>
-              <span className="mermaidConnector"/>
-              <span className="mermaidShimmer w-24 h-8 rounded-lg"/>
-            </div>
-          </div>
+            {codeActions}
+          </DiagramView>
         ) : (
-          <div className="mermaidStage">
-            <div className="mermaidCanvas motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
-              style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }}
-              dangerouslySetInnerHTML={{ __html: svg }}/>
-          </div>
+          <>
+            <div className="mermaidHead">
+              <span className="mermaidTitle"><GitBranch size={14}/> Diagram</span>
+              <div className="mermaidTools">{codeActions}</div>
+            </div>
+            {showCode ? <pre tabIndex={0}><code>{code}</code></pre> : (
+              <div className="mermaidSkeleton">
+                <div className="mermaidNodes" aria-hidden="true">
+                  <span className="mermaidShimmer w-24 h-8 rounded-lg"/>
+                  <span className="mermaidConnector"/>
+                  <span className="mermaidShimmer w-28 h-8 rounded-lg"/>
+                  <span className="mermaidConnector"/>
+                  <span className="mermaidShimmer w-24 h-8 rounded-lg"/>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
-      {expanded && svg && (
+      {expanded && diagram && (
         <dialog ref={modalRef} className="diagramModal" aria-label="Expanded diagram"
           onClose={() => setExpanded(false)}
           onClick={e => { if (e.target === modalRef.current) modalRef.current.close(); }}>
-          <div className="mermaidHead">
-            <span className="mermaidTitle"><GitBranch size={15}/> Diagram</span>
-            <div className="mermaidTools">
-              <button type="button" onClick={downloadSvg}><Download size={14}/>SVG</button>
-              <button type="button" aria-label="Close" onClick={() => modalRef.current?.close()}><X size={16}/></button>
-            </div>
-          </div>
-          <div className="diagramModalBody">
-            <div className="mermaidCanvas" dangerouslySetInnerHTML={{ __html: svg }}/>
-          </div>
+          <DiagramView diagram={diagram} expanded>
+            <button type="button" onClick={downloadSvg}><Download size={14}/>SVG</button>
+            <button type="button" aria-label="Close" onClick={() => modalRef.current?.close()}><X size={16}/></button>
+          </DiagramView>
         </dialog>
       )}
     </>

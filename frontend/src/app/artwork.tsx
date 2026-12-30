@@ -1,5 +1,14 @@
 export type Theme = "dune" | "pulse" | "ink";
 
+export function AuraMark({ busy }: { busy: boolean }) {
+  return (
+    <svg className="auraMark" data-busy={busy || undefined} width="36" height="32" viewBox="0 0 40 32" aria-hidden>
+      <path className="auraBar1" fill="currentColor" d="M0 30 16 2h8L8 30z"/>
+      <path className="auraBar2" fill="currentColor" d="M13 30L25 9l14 21h-9l-5-8-4 8Z"/>
+    </svg>
+  );
+}
+
 export function Mark({ model }: { model: string }) {
   if (model.startsWith("gemma")) return (
     <svg className="mark" viewBox="0 0 40 40" aria-hidden>

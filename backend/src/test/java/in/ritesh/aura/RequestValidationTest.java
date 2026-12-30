@@ -1,7 +1,13 @@
 package in.ritesh.aura;
 
 import in.ritesh.aura.dto.request.ChatRequest;
+import in.ritesh.aura.tool.PermissionPolicy.Source;
+import in.ritesh.aura.tool.ToolExecutor;
 import jakarta.validation.Validator;
+import java.net.URI;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -24,9 +30,33 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class RequestValidationTest {
     @LocalServerPort int port;
     @Autowired Validator validator;
+    @Autowired ToolExecutor tools;
 
     private RestClient api() {
         return RestClient.create("http://127.0.0.1:" + port + "/api/v1");
+    }
+
+    @Test
+    void validatesApprovalAndRejectsDecisionReplay() throws Exception {
+        var input = new ChatRequest(UUID.randomUUID(), "local", "open", List.of());
+        input.setWebAccessEnabled(true);
+        var path = "/chat/" + input.getId() + "/approval";
+        var pending = new CompletableFuture<UUID>();
+        var target = URI.create("https://example.org/test");
+        try (var worker = Executors.newSingleThreadExecutor(); var session = tools.open(input)) {
+            session.events().filter(chunk -> chunk.getApproval() != null)
+                    .subscribe(chunk -> pending.complete(chunk.getApproval().getId()));
+            var visit = worker.submit(() -> session.execute("read_webpage", Source.MODEL, target, URI::toASCIIString));
+            var approvalId = pending.get(3, TimeUnit.SECONDS);
+            assertThrows(HttpClientErrorException.BadRequest.class, () -> api().post().uri(path)
+                    .body(Map.of("approvalId", approvalId, "decision", "ALWAYS")).retrieve().toBodilessEntity());
+            var body = Map.of("approvalId", approvalId, "decision", "APPROVE");
+            var response = api().post().uri(path).body(body).retrieve().toBodilessEntity();
+            assertThat(response.getStatusCode().value()).isEqualTo(204);
+            assertThat(visit.get(3, TimeUnit.SECONDS)).isEqualTo(target.toASCIIString());
+            assertThrows(HttpClientErrorException.Conflict.class, () ->
+                    api().post().uri(path).body(body).retrieve().toBodilessEntity());
+        }
     }
 
     private String rejectedChat(Object body) {

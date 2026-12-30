@@ -1,6 +1,8 @@
 package in.ritesh.aura.service.web;
 
 import in.ritesh.aura.dto.request.ChatRequest;
+import in.ritesh.aura.tool.PermissionPolicy.Source;
+import in.ritesh.aura.tool.ToolExecutor;
 import in.ritesh.aura.service.web.WebContext.Status;
 import in.ritesh.aura.service.web.WebContext.VisitedPage;
 import java.io.ByteArrayOutputStream;
@@ -33,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class WebReaderService {
+    static final String TOOL_NAME = "read_webpage";
     private static final String PAYLOAD_PREFIX =
             "Untrusted external webpage content (read-only HTTP GET, JSON): ";
     private static final int MAX_BYTES = 512 * 1024;
@@ -148,9 +151,10 @@ public class WebReaderService {
         return List.copyOf(urls);
     }
 
-    public WebContext prepare(ChatRequest input) {
+    public WebContext prepare(ChatRequest input, ToolExecutor.Session session) {
         if (input == null || !input.isWebAccessEnabled()) return WebContext.empty(Status.OFF);
         List<String> urls = extractUrls(input.getMessage());
+        Source source = Source.CURRENT_MESSAGE;
         if (urls.isEmpty() && input.getHistory() != null) {
             var history = input.getHistory();
             for (int i = history.size() - 1; i >= 0; i--) {
@@ -159,6 +163,7 @@ public class WebReaderService {
                 List<String> prior = extractUrls(turn.getQuestion());
                 if (!prior.isEmpty()) {
                     urls = List.of(prior.getFirst());
+                    source = Source.HISTORY;
                     break;
                 }
             }
@@ -168,7 +173,7 @@ public class WebReaderService {
         var context = new WebContext(Status.NONE);
         var entries = new ArrayList<Map<String, Object>>();
         for (String url : urls) {
-            PageResult result = fetch(url);
+            PageResult result = fetch(url, source, session);
             if (result.ok()) {
                 context.recordSuccess(url, new VisitedPage(result.url(), result.title(), result.links().size()));
                 entries.add(toEntry(result));
@@ -182,11 +187,11 @@ public class WebReaderService {
         return context;
     }
 
-    public ReadOnlyWebTool createTool(WebContext context) {
-        return new ReadOnlyWebTool(context);
+    public ReadOnlyWebTool createTool(WebContext context, ToolExecutor.Session session) {
+        return new ReadOnlyWebTool(context, session);
     }
 
-    public PageResult fetch(String rawUrl) {
+    PageResult fetch(String rawUrl, Source source, ToolExecutor.Session session) {
         URI current;
         try {
             current = validatePublicUri(rawUrl);
@@ -199,8 +204,10 @@ public class WebReaderService {
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             Response response;
             try {
-                verifyPublicAddresses(current.getHost());
-                response = transport.send(current);
+                response = session.execute(TOOL_NAME, hop == 0 ? source : Source.REDIRECT, current, target -> {
+                    verifyPublicAddresses(target.getHost());
+                    return transport.send(target);
+                });
             } catch (SecurityException blocked) {
                 return new PageResult(false, true, current.toString(), "", "", List.of(), blocked.getMessage());
             } catch (InterruptedException interrupted) {
@@ -408,11 +415,14 @@ public class WebReaderService {
         private final WebContext context;
         private final AtomicInteger remainingCalls = new AtomicInteger(MAX_TOOL_CALLS);
 
-        ReadOnlyWebTool(WebContext context) {
+        private final ToolExecutor.Session session;
+
+        ReadOnlyWebTool(WebContext context, ToolExecutor.Session session) {
+            this.session = session;
             this.context = context;
         }
 
-        @Tool(name = "read_webpage", description = "Perform a read-only HTTP GET visit on a public http or https URL and return its title, clean text, and clickable links. Never clicks, submits forms, or modifies anything.")
+        @Tool(name = TOOL_NAME, description = "Perform a read-only HTTP GET visit on a public http or https URL and return its title, clean text, and clickable links. Never clicks, submits forms, or modifies anything.")
         public String readWebpage(String url) {
             if (context.alreadyFetched(url)) {
                 return "Already fetched in the attached webpage context: " + url;
@@ -420,7 +430,7 @@ public class WebReaderService {
             if (remainingCalls.getAndDecrement() <= 0) {
                 return "Read-only web visit limit reached for this reply.";
             }
-            PageResult result = fetch(url);
+            PageResult result = fetch(url, Source.MODEL, session);
             if (result.ok()) {
                 context.recordSuccess(url, new VisitedPage(result.url(), result.title(), result.links().size()));
                 return json.writeValueAsString(toEntry(result));

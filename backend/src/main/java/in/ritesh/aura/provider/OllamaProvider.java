@@ -5,14 +5,13 @@ import in.ritesh.aura.service.SystemPromptService;
 import in.ritesh.aura.dto.request.ChatRequest;
 import in.ritesh.aura.service.ModelService;
 import in.ritesh.aura.service.memory.MemoryContext;
-import in.ritesh.aura.service.web.WebContext;
-import in.ritesh.aura.service.web.WebReaderService;
-import java.util.Optional;
+import in.ritesh.aura.tool.ToolContext;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
@@ -20,49 +19,42 @@ import reactor.core.publisher.Flux;
 public class OllamaProvider implements AiProvider {
     private final ModelService models;
     private final ChatClient client;
-    private final Optional<WebReaderService> webReader;
 
     public OllamaProvider(ModelService models, ChatClient client) {
-        this(models, client, Optional.empty());
-    }
-
-    @Autowired
-    public OllamaProvider(ModelService models, ChatClient client, Optional<WebReaderService> webReader) {
         this.models = models;
         this.client = client;
-        this.webReader = webReader == null ? Optional.empty() : webReader;
     }
 
     @Override
-    public boolean supports(String model) {
-        return models.listChatModels().getModels().stream().anyMatch(m -> m.getName().equals(model));
+    public ModelSupport modelSupport(String model) {
+        return models.listChatModels().getModels().stream()
+                .filter(candidate -> candidate.getName().equals(model))
+                .findFirst()
+                .map(candidate -> candidate.getCapabilities() != null && candidate.getCapabilities().contains("tools")
+                        ? ModelSupport.CHAT_WITH_TOOLS : ModelSupport.CHAT)
+                .orElse(ModelSupport.UNAVAILABLE);
     }
 
     @Override
-    public Flux<String> generate(ChatRequest input, MemoryContext context, ResponseLanguage language) {
-        return generate(input, context, null, language);
-    }
-
-    @Override
-    public Flux<String> generate(ChatRequest input, MemoryContext context, WebContext webContext, ResponseLanguage language) {
-        boolean hasWeb = input.isWebAccessEnabled() || (webContext != null && webContext.hasPages());
+    public Flux<String> generate(ChatRequest input, MemoryContext context, List<ToolContext> tools,
+                                 ResponseLanguage language) {
+        String instructions = tools.stream().map(ToolContext::getInstructions)
+                .filter(text -> !text.isBlank()).collect(Collectors.joining("\n"));
         var prompt = client.prompt()
-                .system(SystemPromptService.build(input.getModel(), language, !context.getFacts().isEmpty(), hasWeb))
+                .system(SystemPromptService.build(input.getModel(), language, !context.getFacts().isEmpty(), instructions))
                 .options(ChatOptions.builder().model(input.getModel()));
         if (!context.getFacts().isEmpty()) {
             prompt.messages(new UserMessage(context.getPayload()));
         }
-        if (webContext != null && !webContext.getPayload().isBlank()) {
-            prompt.messages(new UserMessage(webContext.getPayload()));
+        for (var tool : tools) {
+            if (!tool.getPayload().isBlank()) prompt.messages(new UserMessage(tool.getPayload()));
         }
         for (var turn : input.getHistory()) {
             prompt.messages(new UserMessage(turn.getQuestion()), new AssistantMessage(turn.getAnswer()));
         }
         prompt.messages(new UserMessage(input.getMessage()));
-        if (input.isWebAccessEnabled() && webContext != null && webReader.isPresent()
-                && models.supportsTools(input.getModel())) {
-            prompt.tools(webReader.get().createTool(webContext));
-        }
+        Object[] handlers = tools.stream().flatMap(tool -> tool.getHandler().stream()).toArray();
+        if (handlers.length > 0) prompt.tools(handlers);
         return prompt.stream().content();
     }
 }

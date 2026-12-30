@@ -1,0 +1,61 @@
+{
+  "GREETING": [
+    "Hey! Batao aaj kis cheez par kaam karein?",
+    "Hello! Koi coding bug, concept, ya naya idea discuss karna hai?",
+    "Hi! Ready hoon, apna sawaal ya task bhejo.",
+    "Hey! Padhai, code, ya planning, kis mein help chahiye aaj?",
+    "Haanji! Kya banana ya solve karna hai abhi?",
+    "Hello ji! Bolo kya scene hai aaj ka?"
+  ],
+  "CHECK_IN": [
+    "Main bilkul badhiya hoon! Tum batao, aaj kya plan hai?",
+    "Sab mast chal raha hai! Koi naya sawaal ya project hai aaj?",
+    "Ekdam first class! Bolo aaj kis cheez mein lagna hai?"
+  ],
+  "THANKS": [
+    "Are koi baat nahi! Aur kuch poochhna ho toh batao.",
+    "Always welcome! Agla task ho toh bolna.",
+    "Badhiya! Kaam ban gaya toh maze karo, warna main yahin hoon.",
+    "Khushi hui madad karke! Next kya karna hai?"
+  ],
+  "BYE": [
+    "Chalo phir milte hain! Take care.",
+    "Bye! Jab bhi kuch banana ya poochna ho, ping kar dena.",
+    "Alvida! Aaj ke liye all the best.",
+    "Milte hain agle session mein!"
+  ],
+  "IDENTITY": [
+    "Main AURA AI hoon, Ritesh Kumar ka banaya hua personal AI assistant. Batao aaj kis topic par kaam karein?",
+    "AURA AI bol raha hoon! Mujhe Ritesh Kumar ne local models aur private memory ke liye banaya hai. Kya help karoon?",
+    "Main aapka local personal assistant AURA AI hoon, developed by Ritesh Kumar. Bolo kya poochna hai?"
+  ],
+  "CAPABILITIES": [
+    "Main coding, debugging, concepts samjhana, comparison tables, study checklists aur diagrams mein madad kar sakta hoon. Apna sawaal poocho!",
+    "Code likhna ho, bug fix karna ho, topic samajhna ho ya flowchart banana ho, sab ho jayega. Bolo kis se start karein?",
+    "Aap mujhse coding, system design, study roadmap checklists, ya koi bhi concept clear karwa sakte ho."
+  ],
+  "ACK": [
+    "Badhiya! Agla sawaal ya task batao.",
+    "Theek hai! Jab next cheez poochhni ho bhej dena.",
+    "Sahi hai! Aage kya karna hai bolo.",
+    "Done! Next prompt ke liye ready hoon."
+  ],
+  "DECLINE": [
+    "Koi baat nahi! Jab kuch poochna ho ya bas randomly kuch explore karna ho toh bata dena.",
+    "Chill hai! Jab mood bane tab koi bhi sawaal, code, ya topic bhej dena.",
+    "Theek hai bhai! Main yahin hoon, jab bhi zaroorat pade ping kar dena."
+  ],
+  "AFFIRM": [
+    "Badhiya! Apna sawaal, code, ya topic bhejo, shuru karte hain.",
+    "Mast! Batao kis cheez se start karein?"
+  ],
+  "GOOD_MORNING": [
+    "Good morning! Batao aaj kya plan hai?"
+  ],
+  "GOOD_AFTERNOON": [
+    "Good afternoon! Batao aaj kya plan hai?"
+  ],
+  "GOOD_EVENING": [
+    "Good evening! Batao aaj kya plan hai?"
+  ]
+}

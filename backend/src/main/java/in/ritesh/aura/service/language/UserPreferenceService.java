@@ -77,11 +77,14 @@ public class UserPreferenceService {
                 }
             }
         }
-        ResponseLanguage reply = current;
-        if (current == ResponseLanguage.DEFAULT) {
-            reply = request.isTemporary() ? ResponseLanguage.AUTO : defaultLanguage();
-        }
-        return new LanguageDecision(reply, current, Scope.NONE);
+        return new LanguageDecision(preferredLanguage(request), current, Scope.NONE);
+    }
+
+    /** Resolve the existing setting without classifying a new language instruction. */
+    public ResponseLanguage preferredLanguage(ChatRequest request) {
+        var current = request.getConversationLanguage();
+        if (current != ResponseLanguage.DEFAULT) return current;
+        return request.isTemporary() ? ResponseLanguage.AUTO : defaultLanguage();
     }
 
     private String normalize(String text) {

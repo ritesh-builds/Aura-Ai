@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.ai.ollama.chat.model=test:9b")
+        properties = {"spring.ai.ollama.chat.model=test:9b", "aura.chat.fast-greetings=true"})
 class ModelCatalogTest {
     private static HttpServer stub;
     private static volatile String tags;
@@ -65,10 +65,20 @@ class ModelCatalogTest {
     }
 
     @Test
+    void returnsGreetingWhenCatalogIsUnavailable() {
+        tags = null;
+        var result = RestClient.create().post().uri("http://127.0.0.1:" + port + "/api/v1/chat/stream")
+                .body(Map.of("id", java.util.UUID.randomUUID(), "message", "Hi!",
+                        "model", "test:9b", "history", java.util.List.of()))
+                .retrieve().body(String.class);
+        assertThat(result).containsSubsequence("event:token", "event:complete").doesNotContain("event:error");
+    }
+
+    @Test
     void rejectsUnlistedModelBeforeInference() {
         tags = "{\"models\":[]}";
         var result = RestClient.create().post().uri("http://127.0.0.1:" + port + "/api/v1/chat/stream")
-                .body(Map.of("id", java.util.UUID.randomUUID(), "message", "hello",
+                .body(Map.of("id", java.util.UUID.randomUUID(), "message", "Hello, explain dependency injection",
                         "model", "remote:cloud", "history", java.util.List.of()))
                 .retrieve().body(String.class);
         assertThat(result).contains("event:error", "installed local chat model").doesNotContain("event:token");

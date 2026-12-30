@@ -1,0 +1,61 @@
+{
+  "GREETING": [
+    "Hey! What's on your mind today?",
+    "Hi there! Ready when you are. What are we working on?",
+    "Hello! Drop a question, bug, or idea and let's dive in.",
+    "Hey! Need help coding, brainstorming, or breaking down a topic?",
+    "Yo! What should we build, debug, or figure out today?",
+    "Hi! Fresh tab, zero clutter. What's the plan?"
+  ],
+  "CHECK_IN": [
+    "Doing great and running locally at full speed! What's on your list today?",
+    "All good on my end! What are you working on?",
+    "Running smooth and ready to help. How's your day going?"
+  ],
+  "THANKS": [
+    "Anytime! Let me know if anything else comes up.",
+    "You got it! Ping me whenever you need another hand.",
+    "Glad that helped! What's next on the list?",
+    "Happy to help! Back whenever you're ready."
+  ],
+  "BYE": [
+    "Catch you later! Have a great one.",
+    "See you soon! Good luck with everything.",
+    "Bye! Come back anytime you want to build or brainstorm.",
+    "Take care! Talk soon."
+  ],
+  "IDENTITY": [
+    "I'm AURA AI, a personal AI assistant designed and developed by Ritesh Kumar. What should we tackle?",
+    "AURA AI here, built by Ritesh Kumar to run privately with your local models. How can I help?",
+    "I'm AURA AI (crafted by Ritesh Kumar) for fast local chat, code, and study workflows. Ask away!"
+  ],
+  "CAPABILITIES": [
+    "I can help with coding, debugging, clean explanations, comparisons, study checklists, and Mermaid diagrams. What would you like to start with?",
+    "Ask me to explain concepts, debug code, compare tools in tables, build study roadmaps, or draw flowcharts.",
+    "From quick code fixes and architecture breakdowns to checklists and diagrams, I've got you covered. Drop a prompt!"
+  ],
+  "ACK": [
+    "Got it! What's next?",
+    "Sounds good. Ready whenever you are!",
+    "Nice! Drop your next prompt whenever you're set.",
+    "Cool, let me know what you want to explore next."
+  ],
+  "DECLINE": [
+    "No problem at all! Ping me whenever something pops up, or ask for a quick idea anytime.",
+    "All good! Just drop a question, code snippet, or random topic whenever you feel like it.",
+    "Fair enough! No rush. I'm right here if you want to brainstorm or learn something later."
+  ],
+  "AFFIRM": [
+    "Awesome! Drop your question, code, or topic and let's dive right in.",
+    "Great! Tell me what we're working on today."
+  ],
+  "GOOD_MORNING": [
+    "Good morning! What are we building or exploring today?"
+  ],
+  "GOOD_AFTERNOON": [
+    "Good afternoon! What are we building or exploring today?"
+  ],
+  "GOOD_EVENING": [
+    "Good evening! What are we building or exploring today?"
+  ]
+}

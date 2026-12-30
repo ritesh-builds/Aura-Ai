@@ -3,12 +3,16 @@ package in.ritesh.aura.service.memory;
 import in.ritesh.aura.bootstrap.MemoryBootstrap;
 import in.ritesh.aura.dto.request.ChatRequest;
 import in.ritesh.aura.provider.AiProvider;
+import in.ritesh.aura.provider.AiProvider.ModelSupport;
 import in.ritesh.aura.service.ChatService;
 import in.ritesh.aura.service.PromptBuilderService;
 import in.ritesh.aura.service.impl.DefaultChatService;
 import in.ritesh.aura.service.language.UserPreferenceService;
 import in.ritesh.aura.service.language.LanguageDecision.Scope;
 import jakarta.validation.Validation;
+import in.ritesh.aura.tool.PermissionPolicy;
+import in.ritesh.aura.tool.ToolExecutor;
+import in.ritesh.aura.tool.ToolRegistry;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
@@ -112,16 +116,17 @@ class ExtractionTest {
     @Test
     void emitsOnlyOnSuccessAndSnapshotsSelectedModel() {
         var provider = mock(AiProvider.class);
-        when(provider.supports("chat")).thenReturn(true);
+        when(provider.modelSupport("chat")).thenReturn(ModelSupport.CHAT);
         var events = new ArrayList<ChatCompletedEvent>();
         var service = new DefaultChatService(provider, event -> events.add((ChatCompletedEvent) event),
                 new PromptBuilderService(Optional.empty(), 4, 1536),
-                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE));
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
         var input = new ChatRequest(UUID.randomUUID(), "chat", "I prefer Java", List.of());
-        when(provider.generate(eq(input), any(), any())).thenReturn(Flux.error(new IllegalStateException()));
+        when(provider.generate(eq(input), any(), anyList(), any())).thenReturn(Flux.error(new IllegalStateException()));
         service.stream(input).blockLast(Duration.ofSeconds(3));
         assertThat(events).isEmpty();
-        when(provider.generate(eq(input), any(), any())).thenReturn(Flux.just("ok"));
+        when(provider.generate(eq(input), any(), anyList(), any())).thenReturn(Flux.just("ok"));
         input.setId(UUID.randomUUID());
         input.setExtractionEnabled(false);
         service.stream(input).blockLast(Duration.ofSeconds(3));

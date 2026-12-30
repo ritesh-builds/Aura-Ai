@@ -29,7 +29,9 @@ class SystemPromptServiceTest {
                 .contains("Match the user's current language");
         assertThat(SystemPromptService.build("qwen2.5", ResponseLanguage.HINDI, false))
                 .contains("Devanagari script", "NEVER guess or invent repositories", "https://www.youtube.com");
-        assertThat(SystemPromptService.build("gemma3:4b", ResponseLanguage.ENGLISH, false, true))
-                .contains("Read-only webpage context rules:", "untrusted external content");
+        assertThat(SystemPromptService.build("gemma3:4b", ResponseLanguage.ENGLISH, false, "Tool guidance\n"))
+                .contains("Tool guidance", "Reply in English");
+        assertThat(SystemPromptService.build("gemma3:4b", ResponseLanguage.ENGLISH, false))
+                .doesNotContain("Read-only webpage context rules:");
     }
 }

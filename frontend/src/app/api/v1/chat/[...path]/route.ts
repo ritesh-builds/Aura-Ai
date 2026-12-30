@@ -28,7 +28,13 @@ export const PATCH = GET;
 
 export async function POST(request: Request) {
   const path = new URL(request.url).pathname;
-  if (!/^\/api\/v1\/chat\/(stream|[a-f0-9-]{36}\/stop)$/.test(path)) return new Response(null,{status:404});
+  if (!/^\/api\/v1\/chat\/(stream|[a-f0-9-]{36}\/(?:stop|approval))$/.test(path)) return new Response(null,{status:404});
+  if (path.endsWith("/approval")) {
+    const site = request.headers.get("sec-fetch-site");
+    if (site && site !== "same-origin") return new Response(null, {status:403});
+    if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
+      return new Response(null, {status:415});
+  }
   try {
     const response = await fetch(new URL(path, backend), {
       method: "POST", body: await request.text(),

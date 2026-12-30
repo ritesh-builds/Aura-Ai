@@ -3,7 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CircleDashed, Copy, GitBranch, Globe, ListChecks, PanelLeft, Pencil, Plus, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
 import { ChatHistory, type StorageState } from "./ChatHistory";
 import { ModelPicker, MenuPanel, type ModelSelection } from "./ModelPicker";
+import { AuraMark } from "../app/artwork";
 import { ChatAnswer } from "./ChatAnswer";
+import { ToolApproval, type PendingApproval } from "./ToolApproval";
 import { changeChat, type ChatSummary, discardPendingTurns, type HistoryAction, groupPending, historyUrl, mergeTurns, pendingSummaries, restoreTurns, stageTurn, syncHistory,
   languages, languageOrDefault, type ResponseLanguage, type PendingTurn } from "./chatHistoryStore";
 import { MemorySuggestions } from "./MemorySuggestions";
@@ -19,12 +21,31 @@ type Session = { language?: ResponseLanguage; turns: Turn[]; current?: ChatSumma
 type Job = { id:string; controller:AbortController; extraction:string; memoryEnabled:boolean;
   webAccessEnabled:boolean; conversationLanguage:ResponseLanguage; temporary:boolean };
 
+function ThinkingMark({ waiting }: { waiting: boolean }) {
+  const [played, setPlayed] = useState(false);
+
+  useEffect(() => {
+    // Let both strokes finish a beat even for instant replies.
+    const timer = window.setTimeout(() => setPlayed(true), 1600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="auraThinking" data-ready={!waiting || undefined} data-finished={!waiting && played || undefined}
+      role={waiting ? "status" : undefined} aria-label={waiting ? "Generating response" : undefined}
+      aria-hidden={!waiting}>
+      <AuraMark busy/>
+    </div>
+  );
+}
+
 function cancel(job:Job) {
   job.controller.abort();
   void fetch("/api/v1/chat/"+job.id+"/stop", {method:"POST",keepalive:true}).catch(()=>{});
 }
 
-async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=>void) {
+async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=>void,
+                      onApproval:(approval:PendingApproval | null)=>void) {
   const history = previous.filter(t=>!t.error && t.answer).slice(-6)
     .map(({question,answer})=>({question,answer:answer.slice(0,16000)}));
   const response = await fetch("/api/v1/chat/stream", {
@@ -50,6 +71,14 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
         const line = event.split(/\r?\n/).find(l=>l.startsWith("data:"));
         if(!line) continue;
         const chunk = JSON.parse(line.slice(5));
+        if (chunk.type === "approval") {
+          onApproval({ ...chunk.approval, requestId: job.id, signal: job.controller.signal });
+          continue;
+        }
+        if (chunk.type === "approval_closed") {
+          onApproval(null);
+          continue;
+        }
         if(chunk.type==="complete") {
           turn.memoryStatus=chunk.memoryStatus;
           turn.memoriesUsed=chunk.memoriesUsed;
@@ -79,6 +108,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
   const previousSession = useRef<Session | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [threadKey, setThreadKey] = useState(0);
+  const [approval, setApproval] = useState<PendingApproval | null>(null);
   const [enteringId, setEnteringId] = useState<string>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -310,7 +340,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
     if (previous === turns) setDraft("");
     update();
     try {
-      const completion = await stream(job, turn, previous, text => { turn.answer += text; update(); });
+      const completion = await stream(job, turn, previous, text => { turn.answer += text; update(); }, setApproval);
       setLanguage(completion.conversationLanguage);
       if (completion.preferenceStatus === "SAVED") {
         setNotice("Default language saved · " + languages[completion.conversationLanguage]);
@@ -357,7 +387,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
     } catch (error) {
       turn.error = job.controller.signal.aborted ? "Stopped" : (error as Error).message;
       update();
-    } finally { active.current = null; setBusy(false); }
+    } finally { setApproval(null); active.current = null; setBusy(false); }
   }
 
   useLayoutEffect(() => {
@@ -600,7 +630,8 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
           {turns.map((t,i)=>{
             const entering = !!(enteringId && enteringId === t.motionId);
             const isLast = i === turns.length - 1;
-            const streamingTurn = busy && isLast && !t.error;
+            const streamingTurn = busy && !saving && isLast && !t.error && !!t.motionId && t.motionId === active.current?.id;
+            const hasAnswer = !!t.answer.trimStart();
             return <article key={t.motionId ?? i}
             data-entering={entering ? "true" : undefined}>
             {editingIndex === i ? (
@@ -639,16 +670,9 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
                 <p className={`question ${entering ? "motion-safe:animate-rise-fast" : ""}`}>{t.question}</p>
               </div>
             )}
-            {t.answer ? <ChatAnswer text={t.answer} entering={entering} streaming={streamingTurn}/> : !t.error &&
-              <div className="auraThinking motion-safe:animate-rise-fast" role="status" aria-label="Generating response">
-                <div className="auraOrbBadge" aria-hidden="true">
-                  <span className="auraRing"/>
-                  <svg className="auraLogoAnim" width="20" height="16" viewBox="0 0 40 32">
-                    <path className="auraBar1" fill="currentColor" d="M0 30 16 2h8L8 30z"/>
-                    <path className="auraBar2" fill="currentColor" d="M13 30L25 9l14 21h-9l-5-8-4 8Z"/>
-                  </svg>
-                </div>
-              </div>}
+            {isLast && (entering || streamingTurn) && !t.error && !approval &&
+              <ThinkingMark waiting={streamingTurn && !hasAnswer}/>}
+            {hasAnswer && <ChatAnswer text={t.answer} entering={entering} streaming={streamingTurn}/>}
             {t.memoryStatus==="UNAVAILABLE" && <small role="status">Saved memories unavailable for this reply.</small>}
             {t.memoryStatus==="NONE" && <small className="noMemory">No saved memories used</small>}
             {t.memoryStatus==="USED" && !!t.memoriesUsed?.length &&
@@ -659,7 +683,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
                   <code>{fact.key}</code><p>{fact.content}</p>
                 </li>)}</ul>
               </details>}
-            {t.webStatus==="BLOCKED" && <small role="status">Web Read blocked a private, local, or unsupported URL for safety.</small>}
+            {t.webStatus==="BLOCKED" && <small role="status">Web Read skipped a blocked or unapproved visit.</small>}
             {t.webStatus==="UNAVAILABLE" && <small role="status">Could not read the requested website.</small>}
             {t.webStatus==="USED" && !!t.websitesVisited?.length &&
               <details className="usedMemories">
@@ -697,10 +721,11 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
         </div>
       </div>
       <div className="composeArea">
+        {approval && <ToolApproval key={approval.id} pending={approval}/>}
         {away && <button className="jumpLatest motion-safe:animate-rise-fast motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-95" aria-label="Jump to latest message" onClick={() => scrollToLatest(true)}>
           <ArrowDown size={17}/>
         </button>}
-        <form className="composeBox motion-safe:transition-[transform,border-color,box-shadow,background-color] motion-safe:duration-250 motion-safe:ease-out"
+        <form className="composeBox motion-safe:transition-colors motion-safe:duration-250 motion-safe:ease-out"
           onSubmit={event => { event.preventDefault(); void send(); }}>
           <textarea ref={composerRef} aria-label="Message" placeholder={temporary ? "Ask anything in temporary chat…" : "Ask AURA AI anything…"}
             rows={1} maxLength={16000} autoComplete="off" value={draft} onChange={e => setDraft(e.target.value)}
@@ -724,7 +749,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSi
               </button>
               <button type="button" className="composePill motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
                 aria-pressed={useWeb} disabled={busy}
-                title="Allow read-only HTTP GET visits to public websites"
+                title="Read links from this message. Other visits need approval."
                 onClick={() => {
                   const next = !useWeb;
                   setUseWeb(next);

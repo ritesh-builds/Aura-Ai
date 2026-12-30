@@ -4,6 +4,20 @@ A local-first personal AI platform with a Next.js App Router frontend (Tailwind 
 
 **Phase 4D** supports [saved memory in chat](docs/memory-retrieval.md). With storage enabled, use **Use saved memories** (or the composer **Memory** pill) to include relevant approved facts in the next reply. **Memory extraction** controls suggestions separately. Expand **Memories used** to see the facts supplied to the model.
 
+## Web Read
+
+With Web Read on, public links in your current message can be read automatically. A link from earlier history, a model-requested page or a redirect requires a separate decision. Review the destination above the composer and choose **Approve once** or **Deny**. A pending request expires after 30 seconds. Stop cancels pending approval. Web Read also works in temporary chats, which can make external requests when it is on.
+
+To try the flow, enable Web Read and ask for a summary of `https://example.org/`. In the same conversation, ask "What was the page title?" without a URL. Check that the earlier URL appears in the approval card. Try Deny, then repeat and choose Approve once. Turn Web Read off to skip page fetching and model-initiated visits.
+
+The backend can fetch pages for chat-only models. Models advertising the `tools` capability can also request visits during generation. See [tool providers](docs/architecture.md#tool-providers) for the integration and limits.
+
+## Fast replies
+
+Start a new chat with `Hi`, `Namaste` or `Who made you?` for a local reply. The backend skips Ollama for matching openers. The UI still requires a selected model. Follow-ups such as `haan` after a question and mixed messages such as `Hi, explain Java streams` use the selected model.
+
+Edit the English, Hinglish or Hindi text in [fast-replies](backend/src/main/resources/fast-replies) and rebuild the backend to change the wording. Set `aura.chat.fast-greetings=false` to send all turns through the model.
+
 ## Response language
 
 In **Chat settings**, choose **Response language** or give a language instruction in chat. A chat setting takes effect on the next request and is saved with the next completed turn. Changing models keeps the same chat language.

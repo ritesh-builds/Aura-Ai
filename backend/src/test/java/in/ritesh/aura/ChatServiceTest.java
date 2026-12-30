@@ -7,12 +7,21 @@ import in.ritesh.aura.exception.ChatException;
 import in.ritesh.aura.enums.ResponseLanguage;
 import in.ritesh.aura.repository.LanguagePreferenceRepository;
 import in.ritesh.aura.provider.AiProvider;
+import in.ritesh.aura.provider.AiProvider.ModelSupport;
+import in.ritesh.aura.service.fastreply.DefaultFastReplyService;
+import in.ritesh.aura.service.fastreply.FastReplyMatcher;
+import in.ritesh.aura.service.fastreply.ReplySelector;
 import in.ritesh.aura.service.impl.DefaultChatService;
 import in.ritesh.aura.service.language.UserPreferenceService;
 import in.ritesh.aura.service.language.LanguageDecision.Scope;
 import in.ritesh.aura.service.PromptBuilderService;
 import in.ritesh.aura.service.memory.MemoryContext;
 import in.ritesh.aura.service.memory.MemoryRetrievalStrategy;
+import in.ritesh.aura.service.web.WebReadToolProvider;
+import in.ritesh.aura.tool.ToolContext;
+import in.ritesh.aura.tool.PermissionPolicy;
+import in.ritesh.aura.tool.ToolExecutor;
+import in.ritesh.aura.tool.ToolRegistry;
 import java.util.Optional;
 import java.time.Duration;
 import java.util.List;
@@ -33,9 +42,10 @@ class ChatServiceTest {
         var provider = mock(AiProvider.class);
         var service = new DefaultChatService(provider, event -> {},
                 new PromptBuilderService(Optional.of(retrieval), 4, 1536),
-                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE));
-        when(provider.supports("local")).thenReturn(true);
-        when(provider.generate(any(), any(), any())).thenReturn(Flux.just("reply"));
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
+        when(provider.modelSupport("local")).thenReturn(ModelSupport.CHAT);
+        when(provider.generate(any(), any(), anyList(), any())).thenReturn(Flux.just("reply"));
         var input = new ChatRequest(UUID.randomUUID(), "local", "hello", List.of());
         var end = service.stream(input).blockLast(Duration.ofSeconds(3));
         assertThat(end.getType()).isEqualTo("complete");
@@ -57,9 +67,10 @@ class ChatServiceTest {
         var fact = new MemoryFact("project.color", "Teal");
         var service = new DefaultChatService(provider, event -> {},
                 new PromptBuilderService(Optional.of(q -> List.of(fact)), 4, 1536),
-                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE));
-        when(provider.supports("local")).thenReturn(true);
-        when(provider.generate(any(), any(), any())).thenAnswer(invocation -> {
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
+        when(provider.modelSupport("local")).thenReturn(ModelSupport.CHAT);
+        when(provider.generate(any(), any(), anyList(), any())).thenAnswer(invocation -> {
             MemoryContext context = invocation.getArgument(1);
             assertThat(context.getPayload()).contains("Teal");
             return Flux.just("ok");
@@ -79,10 +90,11 @@ class ChatServiceTest {
         var events = new java.util.concurrent.CopyOnWriteArrayList<Object>();
         var service = new DefaultChatService(provider, events::add,
                 new PromptBuilderService(Optional.empty(), 4, 1536),
-                new UserPreferenceService(Optional.of(repository), (text, tag) -> Scope.NONE));
+                new UserPreferenceService(Optional.of(repository), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
         var request = new ChatRequest(UUID.randomUUID(), "local", "Yaad rakhna, reply in Hinglish", List.of());
-        when(provider.supports("local")).thenReturn(true);
-        when(provider.generate(eq(request), any(), eq(ResponseLanguage.HINGLISH)))
+        when(provider.modelSupport("local")).thenReturn(ModelSupport.CHAT);
+        when(provider.generate(eq(request), any(), anyList(), eq(ResponseLanguage.HINGLISH)))
                 .thenReturn(Flux.error(new IllegalStateException())).thenReturn(Flux.just("Theek hai"));
         when(repository.save(ResponseLanguage.HINGLISH)).thenReturn(true);
 
@@ -104,13 +116,14 @@ class ChatServiceTest {
         var events = new java.util.concurrent.CopyOnWriteArrayList<Object>();
         var service = new DefaultChatService(provider, events::add,
                 new PromptBuilderService(Optional.of(retrieval), 4, 1536),
-                new UserPreferenceService(Optional.of(repository), (text, tag) -> Scope.NONE));
+                new UserPreferenceService(Optional.of(repository), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
         var request = new ChatRequest(UUID.randomUUID(), "local", "Hello", List.of());
         request.setTemporary(true);
         request.setMemoryEnabled(true);
         request.setExtractionEnabled(true);
-        when(provider.supports("local")).thenReturn(true);
-        when(provider.generate(eq(request), any(), eq(ResponseLanguage.AUTO))).thenReturn(Flux.just("Hi"));
+        when(provider.modelSupport("local")).thenReturn(ModelSupport.CHAT);
+        when(provider.generate(eq(request), any(), anyList(), eq(ResponseLanguage.AUTO))).thenReturn(Flux.just("Hi"));
         var end = service.stream(request).blockLast(Duration.ofSeconds(3));
         assertThat(end.getType()).isEqualTo("complete");
         assertThat(end.getMemoryStatus()).isNull();
@@ -124,15 +137,16 @@ class ChatServiceTest {
         var cancelled = new CountDownLatch(1);
         var events = new java.util.concurrent.CopyOnWriteArrayList<Object>();
         var service = new DefaultChatService(new AiProvider() {
-            public boolean supports(String model) { return true; }
+            public ModelSupport modelSupport(String model) { return ModelSupport.CHAT; }
 
-            public Flux<String> generate(ChatRequest input, MemoryContext context, ResponseLanguage language) {
+            public Flux<String> generate(ChatRequest input, MemoryContext context, List<ToolContext> tools, ResponseLanguage language) {
                 if (started.getCount() == 0) return Flux.just("Hi", " there");
                 return Flux.<String>never().doOnRequest(n -> started.countDown())
                         .doOnCancel(cancelled::countDown);
             }
         }, events::add, new PromptBuilderService(Optional.empty(), 4, 1536),
-                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE));
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
         var request = new ChatRequest(UUID.randomUUID(), "local", "hello", List.of());
         var first = service.stream(request).subscribe();
         try {
@@ -156,18 +170,18 @@ class ChatServiceTest {
         var retrieval = mock(MemoryRetrievalStrategy.class);
         var provider = mock(AiProvider.class);
         var events = new java.util.concurrent.CopyOnWriteArrayList<Object>();
+        var preferences = new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE);
+        var fastReplies = new DefaultFastReplyService(new FastReplyMatcher(), new ReplySelector(), preferences, true);
         var service = new DefaultChatService(provider, events::add,
                 new PromptBuilderService(Optional.of(retrieval), 4, 1536),
-                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
-                true);
-        when(provider.supports("local")).thenReturn(true);
+                preferences, new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), fastReplies);
 
         var hi = new ChatRequest(UUID.randomUUID(), "local", "hii!", List.of());
         hi.setMemoryEnabled(true);
         var hiChunks = service.stream(hi).collectList().block(Duration.ofSeconds(3));
-        assertThat(hiChunks).hasSize(2);
+        assertThat(hiChunks).extracting(ChatChunk::getType).containsExactly("token", "complete");
         assertThat(hiChunks.getFirst().getText()).isNotBlank();
-        assertThat(hiChunks.getLast().getType()).isEqualTo("complete");
+        assertThat(hiChunks.getLast().getConversationLanguage()).isEqualTo(ResponseLanguage.DEFAULT);
 
         var hiAgain = new ChatRequest(UUID.randomUUID(), "local", "hi", List.of());
         var hiAgainChunks = service.stream(hiAgain).collectList().block(Duration.ofSeconds(3));
@@ -177,10 +191,11 @@ class ChatServiceTest {
         namaste.setConversationLanguage(ResponseLanguage.HINGLISH);
         var hinglishChunks = service.stream(namaste).collectList().block(Duration.ofSeconds(3));
         assertThat(hinglishChunks.getFirst().getText()).isNotBlank();
+        assertThat(hinglishChunks.getLast().getConversationLanguage()).isEqualTo(ResponseLanguage.HINGLISH);
 
         var checkIn = new ChatRequest(UUID.randomUUID(), "local", "kaise ho?", List.of());
         var checkInChunks = service.stream(checkIn).collectList().block(Duration.ofSeconds(3));
-        assertThat(checkInChunks.getFirst().getText()).matches("(?is).*(badhiya|mast|first class).*");
+        assertThat(checkInChunks.getFirst().getText()).isNotBlank();
 
         var whoAreYou = new ChatRequest(UUID.randomUUID(), "local", "who made you?", List.of());
         var identityChunks = service.stream(whoAreYou).collectList().block(Duration.ofSeconds(3));
@@ -194,29 +209,31 @@ class ChatServiceTest {
         var ackChunks = service.stream(ack).collectList().block(Duration.ofSeconds(3));
         assertThat(ackChunks.getFirst().getText()).isNotBlank();
 
-        var greetingTurn = new ChatRequest.Turn();
-        greetingTurn.setQuestion("hi");
-        greetingTurn.setAnswer("Hey! Need help coding?");
-        var declineAfterHi = new ChatRequest(UUID.randomUUID(), "local", "no", List.of(greetingTurn));
-        var declineChunks = service.stream(declineAfterHi).collectList().block(Duration.ofSeconds(3));
-        assertThat(declineChunks.getFirst().getText()).isNotEqualTo("Okay.");
-
-        var affirmAfterHi = new ChatRequest(UUID.randomUUID(), "local", "haan", List.of(greetingTurn));
-        var affirmChunks = service.stream(affirmAfterHi).collectList().block(Duration.ofSeconds(3));
-        assertThat(affirmChunks.getFirst().getText()).matches("(?is).*(badhiya|mast).*");
-
-        verify(provider, never()).generate(any(), any(), any());
-        verifyNoInteractions(retrieval);
+        verifyNoInteractions(provider, retrieval);
         assertThat(events).isEmpty();
+    }
 
-        var codeTurn = new ChatRequest.Turn();
-        codeTurn.setQuestion("Explain Java streams");
-        codeTurn.setAnswer("Sure, want an example?");
-        var multiTurnNo = new ChatRequest(UUID.randomUUID(), "local", "no", List.of(greetingTurn, codeTurn));
-        when(provider.generate(eq(multiTurnNo), any(), any())).thenReturn(Flux.just("Got it, let's switch topics."));
-        var llmChunks = service.stream(multiTurnNo).collectList().block(Duration.ofSeconds(3));
-        assertThat(llmChunks.getFirst().getText()).isEqualTo("Got it, let's switch topics.");
-        verify(provider, times(1)).generate(eq(multiTurnNo), any(), any());
+    @Test
+    void followsUpOnTheFirstQuestionThroughTheSelectedModel() {
+        var provider = mock(AiProvider.class);
+        var preferences = new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE);
+        var fastReplies = new DefaultFastReplyService(new FastReplyMatcher(), new ReplySelector(), preferences, true);
+        var service = new DefaultChatService(provider, event -> {},
+                new PromptBuilderService(Optional.empty(), 4, 1536),
+                preferences, new ToolRegistry(List.of()), new ToolExecutor(new PermissionPolicy()), fastReplies);
+        when(provider.modelSupport("local")).thenReturn(ModelSupport.CHAT);
+        when(provider.generate(any(), any(), anyList(), eq(ResponseLanguage.HINGLISH))).thenReturn(Flux.just("Model reply"));
+
+        var turn = new ChatRequest.Turn();
+        turn.setQuestion("Explain Java streams");
+        turn.setAnswer("Sure, want an example?");
+        for (String answer : List.of("haan", "no", "okay", "help")) {
+            var request = new ChatRequest(UUID.randomUUID(), "local", answer, List.of(turn));
+            request.setConversationLanguage(ResponseLanguage.HINGLISH);
+            var chunks = service.stream(request).collectList().block(Duration.ofSeconds(3));
+            assertThat(chunks.getFirst().getText()).isEqualTo("Model reply");
+            verify(provider).generate(eq(request), any(), anyList(), eq(ResponseLanguage.HINGLISH));
+        }
     }
 
     @Test
@@ -229,10 +246,14 @@ class ChatServiceTest {
         var service = new DefaultChatService(provider, event -> {},
                 new PromptBuilderService(Optional.empty(), 4, 1536),
                 new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
-                Optional.of(reader), true);
-        when(provider.supports("qwen3:4b")).thenReturn(true);
+                new ToolRegistry(List.of(new WebReadToolProvider(reader))), new ToolExecutor(new PermissionPolicy()), ignored -> Optional.empty());
+        when(provider.modelSupport("qwen3:4b")).thenReturn(ModelSupport.CHAT_WITH_TOOLS);
         when(provider.generate(any(), any(), any(), any())).thenAnswer(invocation -> {
-            in.ritesh.aura.service.web.WebContext web = invocation.getArgument(2);
+            List<ToolContext> tools = invocation.getArgument(2);
+            assertThat(tools).hasSize(1);
+            var web = tools.getFirst();
+            assertThat(web.getHandler()).isPresent();
+            assertThat(web.getInstructions()).contains("untrusted external content");
             assertThat(web.getPayload()).contains("Example", "https://example.org/docs");
             return Flux.just("Here is the summary.");
         });
@@ -241,8 +262,47 @@ class ChatServiceTest {
         req.setWebAccessEnabled(true);
         var chunks = service.stream(req).collectList().block(Duration.ofSeconds(3));
         assertThat(chunks.getFirst().getText()).isEqualTo("Here is the summary.");
+        verify(provider).modelSupport("qwen3:4b");
         assertThat(chunks.getLast().getWebStatus()).isEqualTo("USED");
         assertThat(chunks.getLast().getWebsitesVisited()).hasSize(1);
         assertThat(chunks.getLast().getWebsitesVisited().getFirst().getTitle()).isEqualTo("Example");
+    }
+
+
+    @Test
+    void historyApprovalIsStreamedBeforeGenerationAndDoesNotBecomeAnswerText() {
+        var provider = mock(AiProvider.class);
+        var executor = new ToolExecutor(new PermissionPolicy());
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        var reader = new in.ritesh.aura.service.web.WebReaderService(
+                uri -> {
+                    reads.incrementAndGet();
+                    return new in.ritesh.aura.service.web.WebReaderService.Response(200, "text/plain", null, "docs".getBytes());
+                },
+                host -> new java.net.InetAddress[] { java.net.InetAddress.getByAddress(new byte[] { 93, (byte) 184, (byte) 216, 34 }) });
+        var service = new DefaultChatService(provider, event -> {},
+                new PromptBuilderService(Optional.empty(), 4, 1536),
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                new ToolRegistry(List.of(new WebReadToolProvider(reader))), executor, ignored -> Optional.empty());
+        var prior = new ChatRequest.Turn();
+        prior.setQuestion("Visit https://example.org/docs");
+        prior.setAnswer("Done");
+        var input = new ChatRequest(UUID.randomUUID(), "local", "Read that again", List.of(prior));
+        input.setWebAccessEnabled(true);
+        when(provider.modelSupport("local")).thenReturn(ModelSupport.CHAT);
+        when(provider.generate(eq(input), any(), anyList(), any())).thenReturn(Flux.just("summary"));
+
+        var chunks = service.stream(input).doOnNext(chunk -> {
+            if (chunk.getApproval() == null) return;
+            assertThat(reads.get()).isZero();
+            assertThat(chunk.getApproval().getSource()).isEqualTo("HISTORY");
+            assertThat(chunk.getApproval().getTarget()).isEqualTo("https://example.org/docs");
+            assertThat(executor.decide(input.getId(), chunk.getApproval().getId(), true)).isTrue();
+        }).collectList().block(Duration.ofSeconds(3));
+
+        assertThat(chunks).extracting(ChatChunk::getType)
+                .containsExactly("approval", "approval_closed", "token", "complete");
+        assertThat(reads.get()).isOne();
+        assertThat(chunks.getLast().getWebStatus()).isEqualTo("USED");
     }
 }

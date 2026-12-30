@@ -28,11 +28,28 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   );
 }
 
+// Keep word keys stable across token updates, even as the animated window moves.
+function revealWords(value: string, skip: number) {
+  const start = skip > 0 ? value.indexOf(" ", skip) + 1 : 0;
+  if (skip > 0 && !start) return value;
+  const tail = value.slice(start);
+  return <>{value.slice(0, start)}{Array.from(tail.matchAll(/\s+|\S+/gu), match =>
+    match[0].trim() ? <span className="answerWord" key={start + match.index}>{match[0]}</span> : match[0]
+  )}</>;
+}
+
 // Render a safe Markdown subset. React escapes all text and links allow http/https only.
-function inline(text: string): ReactNode {
+function inline(text: string, reveal: boolean): ReactNode {
   const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|~~[^~\n]+~~|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g;
+  const revealFrom = reveal ? Math.max(0, text.length - 180) : text.length;
+  let offset = 0;
   return text.split(pattern).map((part, i) => {
-    if (i % 2 === 0) return part;
+    const start = offset;
+    offset += part.length;
+    if (i % 2 === 0) {
+      if (offset <= revealFrom) return part;
+      return <Fragment key={i}>{revealWords(part, revealFrom - start)}</Fragment>;
+    }
     if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
     if (part.startsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("~~")) return <del key={i}>{part.slice(2, -2)}</del>;
@@ -71,7 +88,9 @@ function splitTag(raw: string): { text: string; tag?: string } {
   return { text: raw.trim() };
 }
 
-function ConvertibleList({ ordered, start, rawItems }: { ordered: boolean; start: number; rawItems: string[] }) {
+function ConvertibleList({ ordered, start, rawItems, revealFrom }: {
+  ordered: boolean; start: number; rawItems: string[]; revealFrom: number;
+}) {
   const [asChecklist, setAsChecklist] = useState(false);
   if (asChecklist) {
     return (
@@ -82,8 +101,8 @@ function ConvertibleList({ ordered, start, rawItems }: { ordered: boolean; start
     );
   }
   const listEl = ordered
-    ? <ol start={start}>{rawItems.map((item, idx) => <li key={idx}>{inline(item)}</li>)}</ol>
-    : <ul>{rawItems.map((item, idx) => <li key={idx}>{inline(item)}</li>)}</ul>;
+    ? <ol start={start}>{rawItems.map((item, idx) => <li key={idx}>{inline(item, idx >= revealFrom)}</li>)}</ol>
+    : <ul>{rawItems.map((item, idx) => <li key={idx}>{inline(item, idx >= revealFrom)}</li>)}</ul>;
   if (rawItems.length < 3) return listEl;
   return (
     <div className="listWrap group">
@@ -123,6 +142,8 @@ export const ChatAnswer = memo(function ChatAnswer({
   text, entering, streaming,
 }: { text: string; entering?: boolean; streaming?: boolean }) {
   const lines = text.split(/\r?\n/);
+  // Only recent prose needs animation. Older lines and code keep their normal DOM.
+  const revealFrom = entering && streaming ? Math.max(0, lines.length - 3) : lines.length;
   const blocks: ReactNode[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -154,7 +175,7 @@ export const ChatAnswer = memo(function ChatAnswer({
     }
     const title = heading.exec(line);
     if (title) {
-      blocks.push(<h3 key={key}>{inline(title[1])}</h3>);
+      blocks.push(<h3 key={key}>{inline(title[1], key >= revealFrom)}</h3>);
       continue;
     }
     if (line.includes("|") && i < lines.length && tableSeparator.test(lines[i])) {
@@ -167,9 +188,9 @@ export const ChatAnswer = memo(function ChatAnswer({
       blocks.push(
         <div key={key} className="tableWrap">
           <table>
-            <thead><tr>{headers.map((h, idx) => <th key={idx}>{inline(h)}</th>)}</tr></thead>
+            <thead><tr>{headers.map((h, idx) => <th key={idx}>{inline(h, key >= revealFrom)}</th>)}</tr></thead>
             <tbody>{rows.map((r, rIdx) => <tr key={rIdx}>{headers.map((_, cIdx) =>
-              <td key={cIdx}>{inline(r[cIdx] ?? "")}</td>)}</tr>)}</tbody>
+              <td key={cIdx}>{inline(r[cIdx] ?? "", key + 2 + rIdx >= revealFrom)}</td>)}</tr>)}</tbody>
           </table>
         </div>
       );
@@ -185,7 +206,7 @@ export const ChatAnswer = memo(function ChatAnswer({
         i++;
       }
       blocks.push(<blockquote key={key}>{qLines.map((v, idx) =>
-        <Fragment key={idx}>{idx > 0 && <br/>}{inline(v)}</Fragment>)}</blockquote>);
+        <Fragment key={idx}>{idx > 0 && <br/>}{inline(v, key + idx >= revealFrom)}</Fragment>)}</blockquote>);
       continue;
     }
     const firstTask = taskLine.exec(line);
@@ -210,7 +231,7 @@ export const ChatAnswer = memo(function ChatAnswer({
         rawItems.push(next[2]);
         i++;
       }
-      blocks.push(<ConvertibleList key={key} ordered={ordered} start={parseInt(first[1], 10)} rawItems={rawItems}/>);
+      blocks.push(<ConvertibleList key={key} ordered={ordered} start={parseInt(first[1], 10)} rawItems={rawItems} revealFrom={revealFrom - key}/>);
       continue;
     }
     const paragraph = [line];
@@ -220,10 +241,9 @@ export const ChatAnswer = memo(function ChatAnswer({
       paragraph.push(lines[i++]);
     }
     blocks.push(<p key={key}>{paragraph.map((value, index) =>
-      <Fragment key={index}>{index > 0 && <br/>}{inline(value)}</Fragment>)}</p>);
+      <Fragment key={index}>{index > 0 && <br/>}{inline(value, key + index >= revealFrom)}</Fragment>)}</p>);
   }
-  return <div className={`answerText ${entering ? "motion-safe:animate-rise-fast [--rise:5px]" : ""}`}>
+  return <div className="answerText" data-entering={entering || undefined} data-streaming={streaming || undefined}>
     {blocks}
-    {streaming && <span className="streamCursor" aria-hidden="true"/>}
   </div>;
 });

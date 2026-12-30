@@ -1,12 +1,20 @@
 # AURA AI architecture
 
+## Fast replies
+
+`DefaultChatService` calls the injected `FastReplyService` before looking up the selected model. An empty result continues through model validation, language commands and generation. A match emits one `token` and one `complete` with the original conversation language. It skips retrieval, web reads and extraction events. Request validation, duplicate ID protection and cancellation still apply.
+
+`DefaultFastReplyService` accepts only empty history when `aura.chat.fast-greetings` is enabled (the default). `FastReplyMatcher` checks the whole opener, up to 60 characters. This keeps a short confirmation after the first question in context. Only a match needs the existing chat or saved language. Temporary chats skip the saved preference. In automatic mode the matcher uses the script and wording of the opener.
+
+`ReplySelector` loads the three UTF-8 JSON resources under `fast-replies/` once at startup. Each intent requires a nonempty list of unique, nonblank replies per language. Each pool tracks its last choice in memory and avoids immediate repeats when it has alternatives. Add wording in JSON. To support a new intent, add a `FastReplyIntent` value, a matcher entry and a list in each resource.
+
 ## Response language
 
 Each stream accepts a validated `conversationLanguage` and a `temporary` flag. Older clients default to `DEFAULT` and false. The supported explicit languages are `HINGLISH`, `HINDI` and `ENGLISH`.
 
 1. `UserPreferenceService` checks the latest message for a language command. One-reply instructions override the chat for a single response. A chat instruction replaces the current selection.
 2. With no override, `DEFAULT` reads the single-user preference from MySQL. A missing or unavailable store falls back to `AUTO`, which follows the current message. Temporary chats bypass the stored default, memory lookup and extraction.
-3. `SystemPromptService` builds a fresh model-specific prompt with the resolved language on every turn. The preference survives the six-turn context limit and model switches. The language selection controls the prompt. Model compliance can vary.
+3. `SystemPromptService` builds a fresh model-specific prompt with the resolved language on every model turn. The preference survives the six-turn context limit and model switches. The language selection controls the prompt. Model compliance can vary.
 4. On success, the SSE completion event returns the continuing `conversationLanguage`. The browser sends it with the history PUT, including pending browser writes. A retry with a different language at a stale revision conflicts. Older pending rows omit this field and preserve the stored value. Reopening restores the saved choice. A temporary session keeps its language in component state only.
 
 Explicit requests such as “Remember to reply in Hinglish” can change the personal default. A short confirmation is accepted only immediately after a direct request for the same language. A bounded local classification call can suggest a chat or one-reply change for ambiguous wording. It cannot authorize a persistent default. A timeout or invalid classification keeps the previous setting.
@@ -86,7 +94,7 @@ Startup, reconnect, returning to the tab and manual refresh can resume pending w
 
 One transaction stores the conversation and its two message rows or updates the last assistant answer on retry. Hibernate optimistic locking protects concurrent edits. If the requested revision is exactly one behind, the last change was a turn, and the question, answer, model and supplied language match, the API acknowledges the existing revision without writing again. Other stale revisions return 409. Reopening loads the full thread while the model receives only the latest six successful pairs. The historytest profile uses an isolated H2 database in MySQL compatibility mode during tests.
 
-POST `/api/v1/chat/stream` accepts a UUID `id`, local `model`, `message` and `history` of up to six completed question and answer pairs. Each text field allows 16,000 characters. SSE data contains `type` (token, complete or error) and `text`. POST `/api/v1/chat/{id}/stop` signals cancellation. The browser excludes failed and stopped turns from context.
+POST `/api/v1/chat/stream` accepts a UUID `id`, local `model`, `message` and `history` of up to six completed question and answer pairs. Each text field allows 16,000 characters. SSE data contains `type` (token, approval, approval_closed, complete or error) and `text`. Only token events contribute to the saved answer. POST `/api/v1/chat/{id}/stop` signals cancellation. The browser excludes failed and stopped turns from context.
 
 ```text
 Next.js chat UI
@@ -101,7 +109,29 @@ Ollama on localhost:11434
 Streamed answer back to the browser
 ```
 
-The browser calls the Next.js proxy. ChatController maps service events to SSE. DefaultChatService validates history, manages cancellation and applies timeouts. GlobalExceptionHandler maps invalid requests to 400 and duplicate IDs to 409. Failures during generation use SSE error events. OllamaProvider checks the local catalog and builds prompts. ChatBootstrap configures the shared Spring AI client without loading a model at startup. OllamaProvider supplies the system prompt for each chat request. To switch providers, supply one AiProvider bean and its client configuration.
+The browser calls the Next.js proxy. ChatController maps service events to SSE. DefaultChatService validates history, manages cancellation and applies timeouts. GlobalExceptionHandler maps invalid requests to 400 and duplicate IDs to 409. Failures during generation use SSE error events. OllamaProvider checks the local catalog and builds prompts. ChatBootstrap configures the shared Spring AI client without loading a model at startup. OllamaProvider supplies the system prompt for each model request. To switch providers, supply one AiProvider bean and its client configuration.
+
+## Tool providers
+
+After fast replies, `DefaultChatService` asks the AI provider for the selected model's availability and tool support. Ollama uses a single catalog lookup for this decision. Unavailable models stop before tool preparation. The chat service prepares enabled tools alongside memory retrieval and passes their per-request contexts to the provider.
+
+- Spring supplies `ToolRegistry` with the ordered list of `ToolProvider` beans. Blank or duplicate provider names fail startup. A disabled provider is skipped before preparation.
+- `WebReadToolProvider` owns the Web Read toggle, prompt instructions and native handler. It uses `WebReaderService` to prefetch up to two links from the message or request approval to revisit one prior user link when the message has none. Models without native tools still receive the prefetched text.
+- Each `ToolContext` separates trusted instructions from the untrusted payload. Only application instructions enter the system prompt. The Ollama adapter passes payloads as separate user messages and registers available handlers with Spring AI.
+- The web handler has a two-call budget for additional visits within one generation. The completion hook reads the final visit list after streaming so the existing `webStatus` and `websitesVisited` fields include model-initiated visits. No tool state is shared between requests.
+
+To add a read-only tool, implement `ToolProvider` as a Spring bean. Give it a unique name, check enablement before any I/O and create a fresh context per request. Supply a native handler only when the model supports calls. Keep external content out of instructions. Route every external action through the request's `ToolExecutor.Session` and define its policy explicitly. This integration covers read-only Web Read. MCP transport and write operations remain separate work.
+
+### One-time approvals
+
+`PermissionPolicy` blocks unknown tools and disabled Web Read. With Web Read enabled, a public URL supplied in the current message may be read automatically. Prior user links, model-proposed links and every redirect require approval before DNS lookup and HTTP GET. The backend determines the source. Existing URL, DNS, redirect and size checks still apply after approval.
+
+1. A request-scoped session emits an `approval` event with a random approval ID, tool name, source, destination and expiry in epoch milliseconds. The server keeps the original action and destination. Each request can have one pending decision at a time.
+2. Chat displays the destination above the composer. The Next.js proxy forwards a JSON POST to `/api/v1/chat/{requestId}/approval` containing `approvalId` and `decision` (`APPROVE` or `DENY`). No action arguments are taken from the decision body.
+3. The first valid answer returns 204. Invalid input returns 400. Stale, mismatched and replayed decisions return 409. The server emits `approval_closed` to clear the prompt. Approval permits one visit to that destination. Redirects go through the policy again.
+4. A synchronous tool waits up to 30 seconds. Denial or expiry skips the visit. Stop and stream cancellation close the session and release a pending call. Cancellation cannot undo a GET already sent. No permission is stored in chat history or carried to another request.
+
+Decisions live in the local backend process. The request and approval IDs correlate the action with its stream. This single-user design needs authentication and authorization before remote access.
 
 ## Module boundaries
 
@@ -112,7 +142,7 @@ Use controller, service, provider, DTO and exception packages. Add feature subpa
 | `chat` | Validate requests, stream answers and propagate cancellation |
 | `memory` | Store conversations and select context within a token budget |
 | `knowledge` | Ingest documents, retrieve relevant passages and return citations |
-| `tools` | Validate action requests and enforce permissions before execution |
+| `tool` | Validate action requests and enforce permissions before execution |
 
 ## Planned retrieval path
 
