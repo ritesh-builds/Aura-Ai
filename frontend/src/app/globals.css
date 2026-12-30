@@ -124,9 +124,35 @@
   .wrap { width: min(1110px, 88%); margin: 0 auto }
   header { border-bottom: 1px solid var(--line) }
   .nav { width: min(94%, 1440px); min-height: 76px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center }
-  .brand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 670; letter-spacing: .095em; white-space: nowrap }
-  .brand svg { color: var(--accent); width: 30px; height: 26px }
-  .brand span { font-weight: 400; color: var(--muted); letter-spacing: .05em; margin-left: -4px }
+  .brand { justify-self: start; cursor: pointer; display: inline-flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 670; letter-spacing: .095em; white-space: nowrap }
+  .brand svg { color: var(--accent); width: 30px; height: 26px; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 22%, transparent)) }
+  .brand .auraBar1, .brand .auraBar2 { transform-box: fill-box; transform-origin: center }
+  .brandWordmark {
+    line-height: 1.1; white-space: nowrap;
+    background: linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--fg) 62%, transparent) 20%,
+      color-mix(in srgb, var(--fg) 72%, transparent) 42%,
+      #ffffff 50%,
+      color-mix(in srgb, var(--fg) 72%, transparent) 58%,
+      color-mix(in srgb, var(--fg) 62%, transparent) 80%
+    );
+    background-size: 280% 100%; background-position: 100% 0;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  [data-mode="light"] .brandWordmark {
+    background: linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--fg) 72%, transparent) 20%,
+      var(--fg) 43%,
+      color-mix(in srgb, var(--accent) 65%, #ffffff) 50%,
+      var(--fg) 57%,
+      color-mix(in srgb, var(--fg) 72%, transparent) 80%
+    );
+    background-size: 280% 100%; background-position: 100% 0;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .brandWordmark span { font-weight: 400; letter-spacing: .05em; opacity: .78 }
   .themes, .filters { display: flex; align-items: center; gap: 3px }
   .themes { background: var(--soft); border-radius: 50px; padding: 4px }
   .themes button, .filters button { padding: 9px 18px; border-radius: 40px; font-size: 13px; color: var(--muted); font-weight: 530 }
@@ -268,6 +294,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .app > main:not([hidden]) { animation: aura-rise 300ms var(--ease-out) }
+  .brandWordmark { animation: aura-text-shine 4.2s cubic-bezier(.37, 0, .23, 1) infinite }
+  .brand .auraBar1 { animation: aura-hero-float 3.4s ease-in-out infinite }
+  .brand .auraBar2 { animation: aura-hero-float 3.4s ease-in-out infinite 280ms }
+  .brand[data-busy="true"] .auraBar1 { animation: aura-logo-beat 1.2s ease-in-out infinite }
+  .brand[data-busy="true"] .auraBar2 { animation: aura-logo-beat 1.2s ease-in-out infinite 220ms }
 
   /* Native dialogs retain focus handling and their top-layer backdrop. */
   dialog {
@@ -295,4 +326,16 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important }
   .card:hover, .action:hover { transform: none }
+}
+@keyframes aura-text-shine {
+  0% { background-position: 100% 0 }
+  70%, 100% { background-position: 0% 0 }
+}
+@keyframes aura-hero-float {
+  0%, 100% { opacity: .82; transform: translateY(0) scale(1) }
+  50% { opacity: 1; transform: translateY(-1.5px) scale(1.03) }
+}
+@keyframes aura-logo-beat {
+  0%, 100% { opacity: .45; transform: scale(.93) }
+  50% { opacity: 1; transform: scale(1.04) }
 }

@@ -80,6 +80,7 @@ export default function Workspace() {
   const [revision, setRevision] = useState(0);
   const [chatOpened, setChatOpened] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
+  const [newChatSignal, setNewChatSignal] = useState(0);
   const [filter, setFilter] = useState("");
   const [showFilters, setShowFilters] = useState(false);
 
@@ -187,12 +188,19 @@ export default function Workspace() {
   return <div className={`app ${theme} ${library || view === "memories" ? "library" : "orbPage"}`} data-orb={orb} data-view={view} data-mode={resolvedMode}>
     <header>
       <div className="wrap nav">
-        <div className="brand" data-busy={chatBusy || undefined}>
+        <button type="button" className="brand motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-95"
+          data-busy={chatBusy || undefined}
+          title="New chat" aria-label="New chat"
+          onClick={() => {
+            navigate("chat");
+            if (!chatBusy) setNewChatSignal(n => n + 1);
+          }}>
           <svg width="36" height="32" viewBox="0 0 40 32" aria-hidden>
             <path className="auraBar1" fill="currentColor" d="M0 30 16 2h8L8 30z"/>
             <path className="auraBar2" fill="currentColor" d="M13 30L25 9l14 21h-9l-5-8-4 8Z"/>
-          </svg>AURA <span>AI</span>
-        </div>
+          </svg>
+          <span className="brandWordmark">AURA <span>AI</span></span>
+        </button>
         <nav ref={tabs} className="views" aria-label="Workspace">
           <button className="motion-safe:transition-colors motion-safe:duration-200 motion-safe:active:scale-95" aria-pressed={view === "voice"} onClick={() => navigate("voice")}><AudioLines size={16}/> Voice</button>
           <button className="motion-safe:transition-colors motion-safe:duration-200 motion-safe:active:scale-95" aria-pressed={chat} onClick={() => navigate("chat")}><MessageCircle size={16}/> Chat</button>
@@ -257,7 +265,7 @@ export default function Workspace() {
       </div>
     </header>
 
-    {chatOpened && <Chat visible={chat} {...selection} modelError={error} retryModels={retry} onBusyChange={setChatBusy}/>}
+    {chatOpened && <Chat visible={chat} {...selection} modelError={error} retryModels={retry} onBusyChange={setChatBusy} newChatSignal={newChatSignal}/>}
     {view === "memories" ? <Memories/> : chat ? null : !library ? <VoiceWorkspace variant={orb} {...selection}/> :
     <main className="wrap motion-safe:animate-rise">
       <section className="hero motion-safe:animate-rise" aria-live="polite">

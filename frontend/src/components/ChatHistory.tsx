@@ -227,9 +227,10 @@ export function ChatHistory({ collapseButton, saved, local, selected, storage, a
       <h2>{trashView ? "Trash" : "Chats"}</h2>
       <div className="historyHeadingTools">
         {!trashView && selectable.length > 0 && (
-          <button type="button" className="historySelectToggle motion-safe:active:scale-95" disabled={disabled}
+          <button type="button" className="historySelectToggle motion-safe:transition-colors motion-safe:duration-150 motion-safe:active:scale-95" disabled={disabled}
+            aria-pressed={selecting}
             onClick={() => { setSelecting(s => !s); setSelectedIds(new Set()); setMenu(undefined); }}>
-            {selecting ? "Cancel" : "Select"}
+            {selecting ? "Done" : "Select"}
           </button>
         )}
         <button className="chatIcon" ref={collapseButton} aria-label="Collapse chat history"

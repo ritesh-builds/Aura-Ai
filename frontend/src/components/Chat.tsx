@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CircleDashed, Copy, GitBranch, ListChecks, PanelLeft, Pencil, Plus, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CircleDashed, Copy, GitBranch, Globe, ListChecks, PanelLeft, Pencil, Plus, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
 import { ChatHistory, type StorageState } from "./ChatHistory";
 import { ModelPicker, MenuPanel, type ModelSelection } from "./ModelPicker";
 import { ChatAnswer } from "./ChatAnswer";
@@ -8,21 +8,16 @@ import { changeChat, type ChatSummary, discardPendingTurns, type HistoryAction, 
   languages, languageOrDefault, type ResponseLanguage, type PendingTurn } from "./chatHistoryStore";
 import { MemorySuggestions } from "./MemorySuggestions";
 
-const starterPrompts = [
-  "Draw a flowchart diagram of how RAG works",
-  "Compare SQL vs NoSQL databases in a table",
-  "Explain async/await with a clean code example",
-  "Create a Unit 3 preparation checklist with Lec and Notes tags in a ```checklist block",
-];
-
 type Fact = { key:string; content:string };
+type VisitedPage = { url:string; title:string; linkCount:number };
 type Turn = {
   question:string; answer:string; model:string; error?:string; motionId?:string;
   suggestionId?:string; source?:string; memoriesUsed?:Fact[]; memoryStatus?:"USED"|"NONE"|"UNAVAILABLE";
+  websitesVisited?:VisitedPage[]; webStatus?:"USED"|"NONE"|"BLOCKED"|"UNAVAILABLE";
 };
 type Session = { language?: ResponseLanguage; turns: Turn[]; current?: ChatSummary; draft: string };
 type Job = { id:string; controller:AbortController; extraction:string; memoryEnabled:boolean;
-  conversationLanguage:ResponseLanguage; temporary:boolean };
+  webAccessEnabled:boolean; conversationLanguage:ResponseLanguage; temporary:boolean };
 
 function cancel(job:Job) {
   job.controller.abort();
@@ -35,7 +30,7 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
   const response = await fetch("/api/v1/chat/stream", {
     method:"POST", headers:{"Content-Type":"application/json"},signal:job.controller.signal,
     body:JSON.stringify({id:job.id, message:turn.question, model:turn.model, history, memoryEnabled:job.memoryEnabled,
-      conversationLanguage:job.conversationLanguage, temporary:job.temporary,
+      webAccessEnabled:job.webAccessEnabled, conversationLanguage:job.conversationLanguage, temporary:job.temporary,
       extractionEnabled:job.extraction!=="off", extractionModel:job.extraction==="off" ? undefined : job.extraction || undefined})
   });
   if (response.status === 400) throw Error("Invalid message or chat settings. Check your input.");
@@ -58,6 +53,8 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
         if(chunk.type==="complete") {
           turn.memoryStatus=chunk.memoryStatus;
           turn.memoriesUsed=chunk.memoriesUsed;
+          turn.webStatus=chunk.webStatus;
+          turn.websitesVisited=chunk.websitesVisited;
           return {
             conversationLanguage: languageOrDefault(chunk.conversationLanguage ?? job.conversationLanguage),
             preferenceStatus: chunk.preferenceStatus,
@@ -70,12 +67,13 @@ async function stream(job:Job, turn:Turn, previous:Turn[], append:(text:string)=
   } finally { await reader.cancel().catch(()=>{}); }
 }
 
-export function Chat({ visible, modelError, retryModels, onBusyChange, ...selection }: ModelSelection & {
-  visible: boolean; modelError: string; retryModels: () => void; onBusyChange?: (busy: boolean) => void;
+export function Chat({ visible, modelError, retryModels, onBusyChange, newChatSignal, ...selection }: ModelSelection & {
+  visible: boolean; modelError: string; retryModels: () => void; onBusyChange?: (busy: boolean) => void; newChatSignal?: number;
 }) {
   const model = selection.model?.name;
   const [extraction, setExtraction] = useState("");
   const [useMemory, setUseMemory] = useState(false);
+  const [useWeb, setUseWeb] = useState(false);
   const [temporary, setTemporary] = useState(false);
   const [language, setLanguage] = useState<ResponseLanguage>("DEFAULT");
   const previousSession = useRef<Session | null>(null);
@@ -130,6 +128,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
   useEffect(() => {
     setExtraction(localStorage.getItem("aura.extractionModel") ?? "");
     setUseMemory(localStorage.getItem("aura.useMemory") !== "off");
+    setUseWeb(localStorage.getItem("aura.useWeb") !== "off");
     return () => { if (active.current) cancel(active.current); };
   }, []);
 
@@ -242,6 +241,14 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
     if (!busy) show({ turns: [], draft: "" });
   }, [busy, show]);
 
+  const lastNewChatSignal = useRef(newChatSignal ?? 0);
+  useEffect(() => {
+    if (newChatSignal !== undefined && newChatSignal !== lastNewChatSignal.current) {
+      lastNewChatSignal.current = newChatSignal;
+      newChat();
+    }
+  }, [newChatSignal, newChat]);
+
   function toggleTemporary() {
     if (busy) return;
     if (temporary) {
@@ -289,6 +296,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
       id: crypto.randomUUID(), controller: new AbortController(),
       extraction: !canSave || unavailable ? "off" : extraction,
       memoryEnabled: canSave && useMemory,
+      webAccessEnabled: useWeb,
       conversationLanguage: language, temporary,
     };
     active.current = job;
@@ -522,7 +530,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       {mobile && sidebar}
     </dialog>
-    <div className="chatMain">
+    <div className="chatMain" data-empty={!turns.length || undefined}>
       <div className="chatTop">
         <button className="chatIcon mobileHistory motion-safe:transition-all motion-safe:duration-200 motion-safe:active:scale-95" aria-label="Show chat history"
           onClick={() => drawer.current?.showModal()}><PanelLeft size={19}/></button>
@@ -584,23 +592,10 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
         }}>
         <div key={threadKey} className="threadInner motion-safe:animate-rise-fast [--rise:6px]">
           {!turns.length && <section className="motion-safe:animate-rise-fast">
-            {temporary ? <CircleDashed size={46} className="motion-safe:animate-pop"/> : <span className="chatEmblem motion-safe:animate-halo" aria-hidden="true"/>}
-            <h1>{temporary ? "Temporary chat" : "Ask AURA AI"}</h1>
-            <p>{temporary ? "This chat stays out of history. It won’t read or create memories." : mode}</p>
-            <div className="starterChips" role="group" aria-label="Suggested prompts">
-              {starterPrompts.map((prompt, idx) => (
-                <button key={prompt} type="button"
-                  style={{ animationDelay: `${idx * 45}ms` }}
-                  className="starterChip motion-safe:animate-rise-fast motion-safe:transition-all motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-95"
-                  disabled={busy || checking || conflict}
-                  onClick={() => {
-                    if (model) void send(prompt);
-                    else { setDraft(prompt); composerRef.current?.focus(); }
-                  }}>
-                  {idx === 0 && <GitBranch size={14}/>}{prompt}
-                </button>
-              ))}
-            </div>
+            {temporary && <CircleDashed size={42} className="motion-safe:animate-pop"/>}
+            <h1>{temporary ? "Temporary chat" : "How can I help?"}</h1>
+            <p>{temporary ? "This chat stays out of history. It won’t read or create memories."
+              : (storage === "ready" && !conflict && !tabOnly && !localThread) ? "Local models, private history & saved memories" : mode}</p>
           </section>}
           {turns.map((t,i)=>{
             const entering = !!(enteringId && enteringId === t.motionId);
@@ -664,6 +659,17 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
                   <code>{fact.key}</code><p>{fact.content}</p>
                 </li>)}</ul>
               </details>}
+            {t.webStatus==="BLOCKED" && <small role="status">Web Read blocked a private, local, or unsupported URL for safety.</small>}
+            {t.webStatus==="UNAVAILABLE" && <small role="status">Could not read the requested website.</small>}
+            {t.webStatus==="USED" && !!t.websitesVisited?.length &&
+              <details className="usedMemories">
+                <summary><Globe size={14}/> Websites read ({t.websitesVisited.length}) <ChevronDown size={14}/></summary>
+                <small>Read-only HTTP GET content used for this reply</small>
+                <ul>{t.websitesVisited.map(site=><li key={site.url}>
+                  <code>{site.title || site.url}</code>
+                  <p><a href={site.url} target="_blank" rel="noopener noreferrer">{site.url}</a> ({site.linkCount} links)</p>
+                </li>)}</ul>
+              </details>}
             {t.error && <div className="motion-safe:animate-rise-fast" role="status">{t.error}</div>}
             {!streamingTurn && t.answer && (
               <div className="msgActions">
@@ -717,6 +723,16 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
                 <Bookmark size={13}/><span>Memory</span>
               </button>
               <button type="button" className="composePill motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+                aria-pressed={useWeb} disabled={busy}
+                title="Allow read-only HTTP GET visits to public websites"
+                onClick={() => {
+                  const next = !useWeb;
+                  setUseWeb(next);
+                  localStorage.setItem("aura.useWeb", next ? "on" : "off");
+                }}>
+                <Globe size={13}/><span>Web Read</span>
+              </button>
+              <button type="button" className="composePill motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
                 disabled={busy} title="Insert diagram prompt"
                 onClick={() => insertPromptPrefix("Draw a diagram for ")}>
                 <GitBranch size={13}/><span>Diagram</span>
@@ -728,7 +744,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
               </button>
             </div>
             <div className="composeRight">
-              <span className="composeHint">{draft.length > 500 ? `${draft.length}/16000` : "Enter to send"}</span>
+              {draft.length > 500 && <span className="composeHint">{draft.length}/16000</span>}
               {busy && active.current
                 ? <button className="composeAction stopBtn motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out enabled:hover:scale-105 motion-safe:active:scale-95" key="stop" type="button" disabled={saving || !active.current} aria-label="Stop"
                     onClick={() => active.current && cancel(active.current)}><Square size={14} fill="currentColor" className="motion-safe:animate-pop"/></button>
@@ -740,6 +756,7 @@ export function Chat({ visible, modelError, retryModels, onBusyChange, ...select
           {localThread && !conflict && !checking && !busy && <button type="button" onClick={refresh}>Sync now</button>}
         </small>}
       </div>
+      <div className="composeSpacer" aria-hidden="true"/>
     </div>
   </main>;
 }

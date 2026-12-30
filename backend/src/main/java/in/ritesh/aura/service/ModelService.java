@@ -59,4 +59,16 @@ public class ModelService {
                 .thenComparing(Model::getName));
         return new ModelCatalog(models, models.isEmpty() ? null : models.getFirst().getName(), unavailable);
     }
+
+    public boolean supportsTools(String modelName) {
+        if (modelName == null || modelName.isBlank()) return false;
+        try {
+            return listChatModels().getModels().stream()
+                    .anyMatch(m -> modelName.equals(m.getName())
+                            && m.getCapabilities() != null
+                            && m.getCapabilities().contains("tools"));
+        } catch (RestClientException failure) {
+            return false;
+        }
+    }
 }

@@ -24,6 +24,7 @@ public class ChatRequest {
 
     private boolean memoryEnabled;
     private boolean temporary;
+    private boolean webAccessEnabled;
 
     @NotNull
     private ResponseLanguage conversationLanguage = ResponseLanguage.DEFAULT;
@@ -35,6 +36,9 @@ public class ChatRequest {
 
     public boolean isMemoryEnabled() { return memoryEnabled; }
     public void setMemoryEnabled(boolean memoryEnabled) { this.memoryEnabled = memoryEnabled; }
+
+    public boolean isWebAccessEnabled() { return webAccessEnabled; }
+    public void setWebAccessEnabled(boolean webAccessEnabled) { this.webAccessEnabled = webAccessEnabled; }
 
     @NotBlank
     @Size(max = 16000)

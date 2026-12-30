@@ -54,9 +54,9 @@
   .historyHeading, .historyFoot { display: flex; align-items: center; justify-content: space-between }
   .historyHeading { padding-left: 10px; margin-bottom: 13px }
   .historyHeading h2 { font: 580 17px/1.2 "Inter Variable", sans-serif; letter-spacing: -.035em }
-  .historyHeadingTools { display: flex; align-items: center; gap: 6px }
-  .historySelectToggle { padding: 5px 10px; border-radius: 9px; font-size: 12px; color: var(--muted); background: var(--surface-2) }
-  .historySelectToggle:hover { color: var(--fg); background: var(--active-bg) }
+  .historyHeadingTools { display: flex; align-items: center; gap: 4px }
+  .historySelectToggle { padding: 6px 9px; border-radius: 9px; font-size: 12px; font-weight: 520; color: var(--muted); background: transparent }
+  .historySelectToggle:hover, .historySelectToggle[aria-pressed=true] { color: var(--fg); background: var(--hover-bg) }
   .historySelectBox { flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; color: var(--onAccent) }
   .historySelectBox.isSelected { background: var(--accent); border-color: var(--accent) }
   .trashBar { display: flex; align-items: center; gap: 6px }
@@ -151,9 +151,15 @@
   .threadInner { min-height: 100%; display: flex; flex-direction: column }
   .threadInner > article, .threadInner > section, .composeArea { width: var(--reading); margin-inline: auto }
   .threadInner > section { flex: 1; display: grid; justify-items: center; align-content: center; text-align: center }
-  .app .thread h1 { max-width: none; font: 510 clamp(31px, 4vw, 46px)/1.13 "Inter Variable", sans-serif; margin: 19px 0 0; letter-spacing: -.05em }
-  .thread section p { margin: 12px 0; color: var(--muted); font-size: 14px; line-height: 1.55 }
-  .chatEmblem { position: relative; width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(circle, var(--fg) 1px, transparent 1.3px) center / 4px 4px; mask-image: radial-gradient(closest-side, #0002 35%, #fff 90%, transparent) }
+  .composeSpacer { flex: 0 1 0px; min-height: 0; pointer-events: none }
+  .chatMain[data-empty="true"] .composeSpacer { flex: 0.9 1 0px; min-height: 16px }
+  .chatMain[data-empty="true"] .threadInner > section { flex: 0; margin-top: auto; padding: 20px 0 24px }
+  .app .thread h1 { max-width: none; font: 510 clamp(28px, 4vw, 44px)/1.13 "Inter Variable", sans-serif; margin: 10px 0 0; letter-spacing: -.045em }
+  .thread section p { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55 }
+  @media (max-height: 620px) {
+    .chatMain[data-empty="true"] .composeSpacer { flex: 0.25 1 0px; min-height: 8px }
+    .chatMain[data-empty="true"] .threadInner > section { padding: 10px 0 14px }
+  }
   .thread article { margin-block: 16px 38px; font-size: 16px; line-height: 1.68 }
   .thread small, .thread button, .thread [role=status] { color: var(--muted); font-size: 13px }
   .thread article > button { margin-top: 8px; padding: 6px 0; gap: 6px }
@@ -174,10 +180,6 @@
   .inlineEdit > div { display: flex; justify-content: flex-end; gap: 8px }
   .inlineEdit button { padding: 7px 14px; border-radius: 18px; font-size: 13px; background: var(--soft); color: var(--fg) }
   .inlineEdit .confirm { background: var(--accent); color: var(--onAccent) }
-
-  .starterChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 20px; max-width: 620px }
-  .starterChip { padding: 9px 14px; border-radius: 999px; font-size: 13px; background: var(--panel); border: 1px solid var(--line); color: var(--fg) }
-  .starterChip:hover { border-color: var(--accent); background: var(--soft) }
 
   .answerText :is(p, ol, ul, pre, blockquote, .tableWrap, .codeBlock, .mermaidCard) { margin: 10px 0 15px }
   .answerText :is(ul, ol) { padding-left: 24px }
@@ -284,6 +286,7 @@
   .usedMemories li + li { border-top: 1px solid var(--line) }
   .usedMemories code { color: var(--muted) }
   .thread .usedMemories p { font-size: 14px; margin: 4px 0 0 }
+  .thread .usedMemories a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; word-break: break-all }
   .thread .noMemory { display: block }
   .suggestions { background: var(--panel); border: 1px solid var(--line); padding: 16px; margin-top: 16px; border-radius: 16px }
   .suggestions small { display: block; margin-top: 8px }
@@ -301,6 +304,7 @@
     .tempToggle { font-size: 12px }
   }
   @media(max-width:600px) {
+    .chatMain { --reading: calc(100% - 24px) }
     .chatTop { gap: 2px; padding: 10px 9px }
     .chatTop .modelPicker > button { font-size: 13px; padding: 0 10px; gap: 6px; height: 36px }
     .chatTop .modelPicker > button .mark { display: none }
@@ -313,6 +317,7 @@
     .thread article { font-size: 15px; margin-block: 12px 25px }
     .question { padding: 10px 15px; margin-bottom: 18px }
     .composeArea { padding-bottom: max(12px, env(safe-area-inset-bottom)) }
+    .app .thread h1 { font-size: clamp(25px, 7vw, 34px) }
     .composeBox { padding: 11px 11px 9px; border-radius: 22px; gap: 8px }
     .composePill { height: 28px; padding: 0 9px; font-size: 11.5px }
     .composeHint { display: none }
@@ -369,19 +374,18 @@
     opacity: 1;
     block-size: auto;
   }
+  .composeSpacer {
+    transition: flex-grow 420ms var(--ease-slide), min-height 420ms var(--ease-slide);
+  }
   .auraRing { animation: aura-ring-spin 1.05s linear infinite }
-  .auraThinking .auraBar1, .brand[data-busy="true"] .auraBar1 { animation: aura-logo-beat 1.2s ease-in-out infinite }
-  .auraThinking .auraBar2, .brand[data-busy="true"] .auraBar2 { animation: aura-logo-beat 1.2s ease-in-out infinite 220ms }
+  .auraThinking .auraBar1 { animation: aura-logo-beat 1.2s ease-in-out infinite }
+  .auraThinking .auraBar2 { animation: aura-logo-beat 1.2s ease-in-out infinite 220ms }
   .mermaidShimmer { animation: aura-shimmer 1.4s linear infinite }
   .streamCursor { animation: aura-cursor 900ms steps(2, start) infinite }
 }
 
 @keyframes aura-ring-spin {
   to { transform: rotate(360deg) }
-}
-@keyframes aura-logo-beat {
-  0%, 100% { opacity: .45; transform: scale(.93) }
-  50% { opacity: 1; transform: scale(1.04) }
 }
 @keyframes aura-shimmer {
   from { background-position: 200% 0 }

@@ -150,4 +150,99 @@ class ChatServiceTest {
             first.dispose();
         }
     }
+
+    @Test
+    void fastGreetingsSkipModelInferenceAndRespectLanguage() {
+        var retrieval = mock(MemoryRetrievalStrategy.class);
+        var provider = mock(AiProvider.class);
+        var events = new java.util.concurrent.CopyOnWriteArrayList<Object>();
+        var service = new DefaultChatService(provider, events::add,
+                new PromptBuilderService(Optional.of(retrieval), 4, 1536),
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                true);
+        when(provider.supports("local")).thenReturn(true);
+
+        var hi = new ChatRequest(UUID.randomUUID(), "local", "hii!", List.of());
+        hi.setMemoryEnabled(true);
+        var hiChunks = service.stream(hi).collectList().block(Duration.ofSeconds(3));
+        assertThat(hiChunks).hasSize(2);
+        assertThat(hiChunks.getFirst().getText()).isNotBlank();
+        assertThat(hiChunks.getLast().getType()).isEqualTo("complete");
+
+        var hiAgain = new ChatRequest(UUID.randomUUID(), "local", "hi", List.of());
+        var hiAgainChunks = service.stream(hiAgain).collectList().block(Duration.ofSeconds(3));
+        assertThat(hiAgainChunks.getFirst().getText()).isNotEqualTo(hiChunks.getFirst().getText());
+
+        var namaste = new ChatRequest(UUID.randomUUID(), "local", "Namaste", List.of());
+        namaste.setConversationLanguage(ResponseLanguage.HINGLISH);
+        var hinglishChunks = service.stream(namaste).collectList().block(Duration.ofSeconds(3));
+        assertThat(hinglishChunks.getFirst().getText()).isNotBlank();
+
+        var checkIn = new ChatRequest(UUID.randomUUID(), "local", "kaise ho?", List.of());
+        var checkInChunks = service.stream(checkIn).collectList().block(Duration.ofSeconds(3));
+        assertThat(checkInChunks.getFirst().getText()).matches("(?is).*(badhiya|mast|first class).*");
+
+        var whoAreYou = new ChatRequest(UUID.randomUUID(), "local", "who made you?", List.of());
+        var identityChunks = service.stream(whoAreYou).collectList().block(Duration.ofSeconds(3));
+        assertThat(identityChunks.getFirst().getText()).contains("AURA AI", "Ritesh Kumar");
+
+        var caps = new ChatRequest(UUID.randomUUID(), "local", "tum kya kar sakte ho?", List.of());
+        var capsChunks = service.stream(caps).collectList().block(Duration.ofSeconds(3));
+        assertThat(capsChunks.getFirst().getText()).isNotBlank();
+
+        var ack = new ChatRequest(UUID.randomUUID(), "local", "theek hai!", List.of());
+        var ackChunks = service.stream(ack).collectList().block(Duration.ofSeconds(3));
+        assertThat(ackChunks.getFirst().getText()).isNotBlank();
+
+        var greetingTurn = new ChatRequest.Turn();
+        greetingTurn.setQuestion("hi");
+        greetingTurn.setAnswer("Hey! Need help coding?");
+        var declineAfterHi = new ChatRequest(UUID.randomUUID(), "local", "no", List.of(greetingTurn));
+        var declineChunks = service.stream(declineAfterHi).collectList().block(Duration.ofSeconds(3));
+        assertThat(declineChunks.getFirst().getText()).isNotEqualTo("Okay.");
+
+        var affirmAfterHi = new ChatRequest(UUID.randomUUID(), "local", "haan", List.of(greetingTurn));
+        var affirmChunks = service.stream(affirmAfterHi).collectList().block(Duration.ofSeconds(3));
+        assertThat(affirmChunks.getFirst().getText()).matches("(?is).*(badhiya|mast).*");
+
+        verify(provider, never()).generate(any(), any(), any());
+        verifyNoInteractions(retrieval);
+        assertThat(events).isEmpty();
+
+        var codeTurn = new ChatRequest.Turn();
+        codeTurn.setQuestion("Explain Java streams");
+        codeTurn.setAnswer("Sure, want an example?");
+        var multiTurnNo = new ChatRequest(UUID.randomUUID(), "local", "no", List.of(greetingTurn, codeTurn));
+        when(provider.generate(eq(multiTurnNo), any(), any())).thenReturn(Flux.just("Got it, let's switch topics."));
+        var llmChunks = service.stream(multiTurnNo).collectList().block(Duration.ofSeconds(3));
+        assertThat(llmChunks.getFirst().getText()).isEqualTo("Got it, let's switch topics.");
+        verify(provider, times(1)).generate(eq(multiTurnNo), any(), any());
+    }
+
+    @Test
+    void disclosesVisitedWebsitesOnCompletionWhenWebAccessIsEnabled() {
+        var provider = mock(AiProvider.class);
+        var reader = new in.ritesh.aura.service.web.WebReaderService(
+                uri -> new in.ritesh.aura.service.web.WebReaderService.Response(
+                        200, "text/html", null, "<html><title>Example</title><body><a href=\"https://example.org/docs\">Docs</a></body></html>".getBytes()),
+                host -> new java.net.InetAddress[] { java.net.InetAddress.getByAddress(host, new byte[] { 93, (byte) 184, (byte) 216, 34 }) });
+        var service = new DefaultChatService(provider, event -> {},
+                new PromptBuilderService(Optional.empty(), 4, 1536),
+                new UserPreferenceService(Optional.empty(), (text, tag) -> Scope.NONE),
+                Optional.of(reader), true);
+        when(provider.supports("qwen3:4b")).thenReturn(true);
+        when(provider.generate(any(), any(), any(), any())).thenAnswer(invocation -> {
+            in.ritesh.aura.service.web.WebContext web = invocation.getArgument(2);
+            assertThat(web.getPayload()).contains("Example", "https://example.org/docs");
+            return Flux.just("Here is the summary.");
+        });
+
+        var req = new ChatRequest(UUID.randomUUID(), "qwen3:4b", "Visit https://example.com", List.of());
+        req.setWebAccessEnabled(true);
+        var chunks = service.stream(req).collectList().block(Duration.ofSeconds(3));
+        assertThat(chunks.getFirst().getText()).isEqualTo("Here is the summary.");
+        assertThat(chunks.getLast().getWebStatus()).isEqualTo("USED");
+        assertThat(chunks.getLast().getWebsitesVisited()).hasSize(1);
+        assertThat(chunks.getLast().getWebsitesVisited().getFirst().getTitle()).isEqualTo("Example");
+    }
 }

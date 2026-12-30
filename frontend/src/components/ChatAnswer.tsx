@@ -88,7 +88,7 @@ function ConvertibleList({ ordered, start, rawItems }: { ordered: boolean; start
   return (
     <div className="listWrap group">
       <button type="button"
-        className="listConvertBtn opacity-0 group-hover:opacity-100 focus-visible:opacity-100 motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
+        className="listConvertBtn select-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100 motion-safe:transition-all motion-safe:duration-150 motion-safe:active:scale-95"
         onClick={() => setAsChecklist(true)}>
         <ListChecks size={13}/>Checklist
       </button>
